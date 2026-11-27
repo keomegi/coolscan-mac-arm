@@ -66,7 +66,7 @@ VIEW = 40               # the picture network's view of a frame: VIEW x VIEW
 VERSION = 1
 BASE_WORDS = ("It turns a preview scan, a scan and a Library picture by itself when it is sure. A thumbnail has too few pixels for that: "
               "there it only suggests a turn, and the scan itself is looked at again before its files are saved.")
-TURN_WORDS = {0: "as it is", 1: "a quarter to the left", 2: "upside down", 3: "a quarter to the right"}
+TURN_WORDS = {0: "as it is", 1: "90° counter-clockwise", 2: "180°", 3: "90° clockwise"}
 STEPS = int(__import__("os").environ.get("COOLSCAN_CNN_STEPS") or 600)   # the picture network's learning steps (checks run fewer)
 
 

@@ -720,7 +720,7 @@ function drawViewer(busy) {
   vt.hidden = !(th && cur !== null && (th.applied ? th.turn : th.quarter));
   if (!vt.hidden) {
     $('vturntext').textContent = th.applied ? 'Auto rotate turned this frame ' + th.words + ' (' + Math.round(th.p * 100) + '% sure). Wrong? Turn it back with the turn buttons; it learns from that.'
-      : 'Auto rotate thinks this frame goes ' + th.words + ' (' + Math.round(th.p * 100) + '% sure).' + (th.small ? ' A thumbnail is too small for it to turn by itself: it looks again at the scan, before the files are saved.' : '');
+      : (th.words === 'as it is' ? 'Auto rotate thinks this frame was right as it was scanned' : 'Auto rotate thinks this frame should be turned ' + th.words) + ' (' + Math.round(th.p * 100) + '% sure).' + (th.small ? ' A thumbnail is too small for it to turn by itself: it looks again at the scan, before the files are saved.' : '');
     $('b-turnhint').hidden = !!th.applied;
     $('b-turnhint').onclick = () => api('/api/rotate', {frames: [cur], quarter: th.quarter});
   }
@@ -1156,7 +1156,7 @@ async function turnlearnShow() {
   rows.push(['Kept to learn from', (c.scan || 0) + ' frames from the scanning screen, ' + (c.library || 0) + ' scanned pictures; ' + r.new + ' new since it last learned']);
   if (m) {
     const bt = m.by_turn || [];
-    rows.push(['Learned from', m.pictures + ' pictures (' + esc(m.made.slice(0, 16)) + ', ' + esc(m.why || '') + '): ' + (bt[0] || 0) + ' as they were, ' + (bt[1] || 0) + ' turned left, ' + (bt[3] || 0) + ' turned right, ' + (bt[2] || 0) + ' upside down' + (m.left_as_they_were ? '; ' + m.left_as_they_were + ' of them only scanned or opened and left as they were, which count less' : '') + '. Turns are counted from how the frame was shown, so with "turn every frame 180°" on, a frame left alone counts as right that way up.']);
+    rows.push(['Learned from', m.pictures + ' pictures (' + esc(m.made.slice(0, 16)) + ', ' + esc(m.why || '') + '): ' + (bt[0] || 0) + ' as they were, ' + (bt[1] || 0) + ' turned 90° counter-clockwise, ' + (bt[3] || 0) + ' turned 90° clockwise, ' + (bt[2] || 0) + ' turned 180°' + (m.left_as_they_were ? '; ' + m.left_as_they_were + ' of them only scanned or opened and left as they were, which count less' : '') + '. Turns are counted from how the frame was shown, so with "turn every frame 180°" on, a frame left alone counts as right that way up.']);
     rows.push(['In use', r.use ? esc(r.running || '') + (r.auto ? '; turns by itself when ' + Math.round(r.sure * 100) + '% sure' : '; suggests only') : 'Nothing yet (not better than leaving frames as they are)']);
     let t = '<table class="clr"><tr><th></th><th>Right way up</th><th>When sure</th></tr>';
     for (const k of ['simple', 'net', 'cnn', 'shipped']) {

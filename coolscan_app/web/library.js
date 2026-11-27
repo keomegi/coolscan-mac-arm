@@ -875,7 +875,7 @@ function drawInfo(r) {
     if (s.exposures && Object.keys(s.exposures).length)
       row(dl, 'Exposures', Object.entries(s.exposures).map(([k, v]) => k + ' ' + v).join(', ') + (s.from_roll_file ? ' (from the roll\'s FilmColour.json)' : ''));
     row(dl, 'Focus position', s.focus_position);
-    row(dl, 'Turned', s.turns ? s.turns + ' quarter turn' + (s.turns > 1 ? 's' : '') + ' left' : null);
+    row(dl, 'Turned', s.turns ? ({1: '90° counter-clockwise', 2: '180°', 3: '90° clockwise'}[s.turns % 4] || null) : null);
     row(dl, 'Crop asked for', s.crop ? s.crop.map(v => Math.round(v * 1000) / 10 + '%').join(', ') : null);
   }
   const fcol = r.film_colour;
@@ -1487,7 +1487,7 @@ async function turnGuess(p, file) {
   if (!g) { line.textContent = s.busy ? 'Learning from your turns…' : (s.text || ''); return; }
   const sure = Math.round(g.p * 100) + '% sure';
   if (!g.quarter) { line.textContent = 'Looks the right way up (' + sure + '). Turning pictures by hand teaches it.'; return; }
-  const words = {1: 'a quarter to the left', 2: 'upside down', 3: 'a quarter to the right'}[g.quarter];
+  const words = {1: '90° counter-clockwise', 2: '180°', 3: '90° clockwise'}[g.quarter];
   line.textContent = 'Auto rotate thinks this picture should be turned ' + words + ' (' + sure + ').';
   btn.hidden = false;
   btn.onclick = () => turn(g.quarter);

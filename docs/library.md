@@ -256,8 +256,8 @@ learns how **you** crop, and once that is closer to your crops than the rule, Au
 
 ## Auto rotate that learns from your turns
 
-Auto rotate learns which way up your pictures go (as they are, a quarter left, a quarter right, upside
-down) from the turns you make, and turns new frames the same way.
+Auto rotate learns which way up your pictures go (as they are, 90° counter-clockwise, 90° clockwise,
+180°) from the turns you make, and turns new frames the same way.
 
 - **What it learns from**: every frame you turn by hand on the scanning screen (thumbnails, previews,
   scans) and every picture you turn in the Library; also frames and pictures you crop by hand, since
@@ -273,7 +273,7 @@ down) from the turns you make, and turns new frames the same way.
   many upright pictures do not swamp the few turned ones.
 - **"Turn every frame 180°"**: turns are counted from how the frame was shown, so with it on, a
   horizontal frame left alone counts as right after the roll's 180°, and a vertical frame learns its
-  own quarter turn on top. Auto rotate then gives each frame its own turn on top of the roll's.
+  own 90° turn on top. Auto rotate then gives each frame its own turn on top of the roll's.
 - **How**: each of the four ways a frame could be turned is looked at and scored for "the right way
   up" by a picture network (CNN) that looks at the pixels and at measured numbers (brightness from
   top to bottom, where the fine detail is, upright or lying lines, and which way you usually turn).
