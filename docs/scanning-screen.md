@@ -303,10 +303,10 @@ buttons says what is set now.
   - *Run a shortcut*: type the name of one of your own shortcuts from the Shortcuts app (the
     field suggests them). The app runs it and hands it the message as text, so the shortcut
     decides how it reaches you: an email to yourself, a reminder with an alert, a push app.
-  - *ntfy topic*: the free ntfy phone app. It goes through a server on the internet, so only
+  - *Send to my phone (ntfy topic)*: the free ntfy phone app; the topic is a name you make up and put in both places. It goes through a server on the internet, so only
     the roll number is sent, not your film notes.
 
-  "Send a test" tries them. (The iMessage option is gone: a message to your own account does
+  "Send a test notification" tries them and says beside the button what happened. An × in the shortcut and topic boxes clears them. (The iMessage option is gone: a message to your own account does
   not ring your phone.)
 
   These options live in `coolscan_app/extras/notify.py`, which is optional and listed in `.gitignore`,

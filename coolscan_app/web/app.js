@@ -179,7 +179,19 @@ $('b-rollok').onclick = async () => {
 };
 
 // ---------------------------------------------------------------- when a strip is done
-$('b-notifytest').onclick = () => api('/api/notifytest');
+// the test says on the page what it did; what failed is read from the Activity lines that follow
+$('b-notifytest').onclick = async () => {
+  const st = S.settings, msg = $('notifytestmsg'), say = (t, bad) => { msg.textContent = t; msg.classList.toggle('warn', !!bad); };
+  const ways = [st.notify_mac ? 'a banner on this Mac' : '', st.notify_shortcut.trim() ? 'the shortcut "' + st.notify_shortcut.trim() + '"' : '', st.notify_ntfy.trim() ? 'ntfy' : ''].filter(Boolean);
+  if (!st.notify_on) return say('Tick "Notify me when a strip is done" first.', true);
+  if (!ways.length) return say('Pick a way first: tick the banner, name a shortcut or type an ntfy topic.', true);
+  const seen = new Set(S.log); say('Sending by ' + ways.join(', ') + '…');
+  await api('/api/notifytest');
+  setTimeout(() => {
+    const failed = S.log.filter(l => !seen.has(l) && /could not send|not installed|switched off|nothing to send/.test(l)).map(l => l.replace(/^\d\d:\d\d:\d\d\s+/, ''));
+    if (failed.length) say(failed.join(' · '), true); else say('Test sent by ' + ways.join(', ') + '. Nothing arrived? Open Activity to see why.');
+  }, 4000);
+};
 async function shortcutNames() {
   try {
     const r = await (await fetch('/api/shortcuts')).json(), list = $('shortcutlist');
@@ -187,6 +199,13 @@ async function shortcutNames() {
   } catch (e) { /* not a Mac, or Shortcuts is not there: the field still takes a typed name */ }
 }
 $('s-notify_shortcut').addEventListener('focus', shortcutNames);
+// the x in a text setting empties it and saves that; it shows only while there is something to clear
+function drawClears() { for (const b of document.querySelectorAll('button[data-clear]')) b.hidden = !$(b.dataset.clear).value; }
+for (const b of document.querySelectorAll('button[data-clear]')) {
+  const e = $(b.dataset.clear);
+  b.addEventListener('click', () => { e.value = ''; e.dispatchEvent(new Event('change', {bubbles: true})); drawClears(); e.focus(); });
+  e.addEventListener('input', drawClears);
+}
 
 // ---------------------------------------------------------------- saved settings
 function presetSay(text) { const m = $('presetmsg'); m.hidden = !text; m.textContent = text || ''; }
@@ -888,7 +907,7 @@ $('fs-reset').onclick = () => api('/api/framesettings', {frames: frameSetsTarget
 
 function render(force) {
   if (!S) return;
-  $('notifyopts').hidden = !S.notify; $('notifymissing').hidden = !!S.notify; $('notifyways').hidden = !S.settings.notify_on;
+  $('notifyopts').hidden = !S.notify; $('notifymissing').hidden = !!S.notify; $('notifyways').hidden = $('notifyhow').hidden = !S.settings.notify_on; drawClears();
   const st = S.settings, c = S.caps, busy = !!S.job;
   // ticks and the frame looked at belong to one strip: another strip, or fewer frames, and they go
   if (S.strip !== lastStrip) { if (lastStrip !== null) { sel.clear(); anchor = null; cur = null; setCropping(false); setPicking(false); } lastStrip = S.strip; }

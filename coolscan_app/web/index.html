@@ -306,16 +306,19 @@
 <div id="notifyopts" hidden>
 <label class="row"><span>Notify me when a strip is done</span><input type="checkbox" id="s-notify_on"></label>
 <div id="notifyways">
-<p class="hint">Pick one or more ways, then press Send a test.</p>
+<p class="hint">Pick one or more ways, then press Send a test notification.</p>
 <label class="row"><span>Banner on this Mac</span><input type="checkbox" id="s-notify_mac"></label>
-<label class="row"><span>Run a shortcut</span><input type="text" id="s-notify_shortcut" list="shortcutlist" placeholder="its name in Shortcuts"></label><datalist id="shortcutlist"></datalist>
-<label class="row"><span>ntfy topic</span><input type="text" id="s-notify_ntfy" placeholder="e.g. coolscan-7f3k2"></label>
-<div class="btnrow"><button id="b-notifytest">Send a test</button></div>
+<div class="row"><label for="s-notify_shortcut">Run a shortcut</label><span class="clr"><input type="text" id="s-notify_shortcut" list="shortcutlist" placeholder="its name in Shortcuts"><button type="button" class="x" data-clear="s-notify_shortcut" aria-label="Clear the shortcut" title="Clear: no shortcut is run" hidden>×</button></span></div><datalist id="shortcutlist"></datalist>
+<div class="row"><label for="s-notify_ntfy">Send to my phone (ntfy topic)</label><span class="clr"><input type="text" id="s-notify_ntfy" placeholder="e.g. coolscan-7f3k2"><button type="button" class="x" data-clear="s-notify_ntfy" aria-label="Clear the ntfy topic" title="Clear: nothing is sent to ntfy" hidden>×</button></span></div>
+<p class="hint" id="ntfywhat">ntfy is a free app that shows notifications on your phone. A topic is a name you make up, like a private channel: put the same name here and in the ntfy app on your phone, and "strip is done" arrives there. Leave it empty if you do not use ntfy.</p>
+</div>
+<div class="btnrow" id="notifytestrow"><button id="b-notifytest">Send a test notification</button><span class="hint" id="notifytestmsg" role="status" aria-live="polite"></span></div>
+<div id="notifyhow">
 <p class="hint"><b>How to set each one up</b></p>
 <ul class="how">
-<li><b>Banner on this Mac</b>: tick it and press Send a test. If no banner shows, open System Settings › Notifications and allow notifications for Script Editor (macOS shows the app's banners under that name).</li>
+<li><b>Banner on this Mac</b>: tick it and press Send a test notification. If no banner shows, open System Settings › Notifications and allow notifications for Script Editor (macOS shows the app's banners under that name).</li>
 <li><b>Run a shortcut</b>: in the Shortcuts app, make a shortcut that receives text and does something with it, for example Send Message to your phone or Show Notification. Type its name here; the list suggests your shortcuts.</li>
-<li><b>ntfy</b>: install the free ntfy app on your phone and subscribe to a topic with a name nobody would guess. Type the same name here. The notification goes through the public ntfy.sh server, so it leaves out your film notes.</li>
+<li><b>Send to my phone (ntfy)</b>: install the free ntfy app on your phone and subscribe to a topic with a name nobody would guess (anyone who knows the name can read it). Type the same name here. The notification goes through the public ntfy.sh server, so it leaves out your film notes.</li>
 </ul>
 </div>
 </section>
