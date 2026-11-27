@@ -109,7 +109,7 @@ async function openRoll(key, pic, keepTicks) {
   say('descmsg', r.current ? 'This is the roll being scanned into: the scanning screen shows the same description.' : '');
   $('b-desc').disabled = true;
   drawFilmColour(r.film_colour);
-  $('rdate').value = ''; drawRollDate(true);
+  $('rdate').value = ''; drawRollDate(true); $('rtag').value = ''; drawRollTags(true);
   $('rcamrow').hidden = false; $('rcam').value = savedCam = r.camera || ''; $('b-rcam').disabled = true; say('rcammsg', '');
   fillFilters(r.pictures);
   drawGrid(); markRoll(); remember();
@@ -135,7 +135,7 @@ async function runSearch(text, pic, key) {
     + (r.rolls.length ? ' · rolls whose name or description match: ' + r.rolls.map(x => x.name).join(', ') : '');
   showDescription(false);
   $('fcolrow').hidden = true; $('rcamrow').hidden = true;
-  drawRollDate();
+  drawRollDate(); drawRollTags();
   fillFilters(r.pictures);
   drawGrid(); markRoll(); remember();
   if (pic) { const i = items.findIndex(p => p.file === pic && (key == null || p.key === key)); if (i >= 0) show(i); }
@@ -222,6 +222,7 @@ $('b-selnone').onclick = () => { ticked.clear(); drawGrid(); };
 function tickedPics() { return roll.pictures.filter(p => ticked.has(id(p))); }
 function drawActions() {
   const sel = tickedPics();
+  drawRollDate(); drawRollTags();
   $('actions').hidden = !sel.length;
   $('b-selnone').hidden = !sel.length;
   $('selcount').textContent = sel.length + ' ticked';
@@ -268,7 +269,7 @@ async function refresh() {
     const r = await getJSON('/api/library/roll?' + q({key: roll.key}));
     if (r.ok) { for (const p of r.pictures) p.key = roll.key; roll = r; $('rpath').textContent = r.path + ' · ' + r.pictures.length + ' picture' + (r.pictures.length === 1 ? '' : 's'); }
   }
-  drawRollDate();
+  drawRollDate(); drawRollTags();
   fillFilters(roll.pictures);
   drawGrid();
   loadRolls();
@@ -453,17 +454,23 @@ function niceShutter(s) { return s ? s + ' s' : ''; }
 // ---------------------------------------------------------------- when the whole roll was taken
 function niceDay(d) { const [y, m, n] = d.split('-').map(Number); return n + ' ' + ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][m - 1] + ' ' + y; }
 function rollDatePics() { return roll && !roll.search ? roll.pictures.filter(p => !p.file.startsWith('RAW/') || p.only_raw) : []; }
+// the rows under the roll's notes work on the whole roll, or on the ticked pictures when some are ticked
+function rowPics() { const t = roll && !roll.search ? tickedPics() : []; return {pics: t.length ? t : rollDatePics(), some: t.length > 0}; }
+function rowWords(n, some) { return some ? (n === 1 ? 'the ticked picture' : 'the ' + n + ' ticked pictures') : n === 1 ? 'the picture' : 'all ' + n + ' pictures'; }
+function rowLabel(n, some) { return some ? n + ' ticked picture' + (n === 1 ? '' : 's') : 'whole roll'; }
 function drawRollDate(fresh) {
-  const pics = rollDatePics(), show = pics.length > 0;
+  const {pics, some} = rowPics(), show = pics.length > 0;
   $('rdaterow').hidden = $('rdatehelp').hidden = !show;
   if (!show) return;
-  const own = pics.filter(p => p.taken_own).length, rest = pics.filter(p => !p.taken_own);
+  $('rdatelab').textContent = 'Photo taken, ' + rowLabel(pics.length, some);
+  const own = some ? 0 : pics.filter(p => p.taken_own).length, rest = some ? pics : pics.filter(p => !p.taken_own);
   const days = [...new Set((rest.length ? rest : pics).map(p => (p.taken || '').slice(0, 10)).filter(Boolean))].sort();
   $('rdateownl').hidden = !own; $('rdateownn').textContent = own + ' picture' + (own === 1 ? '' : 's');
   if (!own) $('rdateown').checked = false;
-  $('b-rdate').textContent = pics.length === 1 ? 'Set for the picture' : 'Set for all ' + pics.length + ' pictures';
-  if (fresh) say('rdatemsg', !days.length ? 'Now: no date in the files.' : 'Now: ' + (days.length === 1 ? niceDay(days[0]) : niceDay(days[0]) + ' to ' + niceDay(days[days.length - 1]))
+  $('b-rdate').textContent = 'Set for ' + rowWords(pics.length, some);
+  if (fresh || some !== drawRollDate.some) say('rdatemsg', !days.length ? 'Now: no date in the files.' : 'Now: ' + (days.length === 1 ? niceDay(days[0]) : niceDay(days[0]) + ' to ' + niceDay(days[days.length - 1]))
     + (own && rest.length ? '; ' + own + ' with a date of their own' : '') + '.');
+  drawRollDate.some = some;
 }
 function readRollDate(text) {
   text = text.trim();
@@ -478,21 +485,58 @@ function readRollDate(text) {
   return {how: 'exact', value: iso + 'T12:00', words: niceDay(iso)};
 }
 $('b-rdate').onclick = async () => {
-  const pics = rollDatePics(), got = readRollDate($('rdate').value);
+  const {pics, some} = rowPics(), got = readRollDate($('rdate').value);
   if (!got) { say('rdatemsg', 'Type a year (1988) or a day (1988-02-06 or 6.2.1988) first.', 'warn'); $('rdate').focus(); return; }
   say('rdatemsg', 'Saving…');
-  const r = await post('/api/library/edit', {key: roll.key, files: pics.map(p => p.file), date: {how: got.how, value: got.value, roll: true, all: $('rdateown').checked}});
+  const r = await post('/api/library/edit', {key: roll.key, files: pics.map(p => p.file), date: some ? {how: got.how, value: got.value} : {how: got.how, value: got.value, roll: true, all: $('rdateown').checked}});
   if (!r.ok) { say('rdatemsg', r.error || 'Could not save.', 'warn'); return; }
   const viewing = !$('viewer').hidden;
   await refresh();
   if (viewing && items[at]) await show(at, alt);
   const s = r.changed === 1 ? '' : 's', inApp = (r.problems || []).length;
-  say('rdatemsg', 'Photo taken is now ' + got.words + ' for ' + r.changed + ' picture' + s
+  say('rdatemsg', 'Photo taken is now ' + got.words + ' for ' + r.changed + (some ? ' ticked' : '') + ' picture' + s
     + (got.how === 'year' ? ' (month, day and time kept)' : '')
     + (r.left ? '; ' + r.left + ' with a date of their own left as they are' : '')
     + (inApp ? '. For ' + inApp + ' the date is kept in the app only (RAW files and files Lightroom has written into are not changed)' : '') + '.', inApp ? 'warn' : 'ok');
 };
 $('rdate').addEventListener('keydown', ev => { if (ev.key === 'Enter') $('b-rdate').click(); });
+
+// ---------------------------------------------------------------- tags for the whole roll
+function drawRollTags(fresh) {
+  const {pics, some} = rowPics(), show = pics.length > 0;
+  $('rtagrow').hidden = $('rtaghelp').hidden = !show;
+  if (!show) return;
+  const count = new Map();
+  for (const p of pics) for (const t of p.tags || []) count.set(t, (count.get(t) || 0) + 1);
+  const names = [...count.keys()].sort((a, b) => a.localeCompare(b));
+  const every = names.filter(t => count.get(t) === pics.length), part = names.filter(t => count.get(t) < pics.length);
+  $('rtaglab').textContent = 'Tags, ' + rowLabel(pics.length, some);
+  $('b-rtag').textContent = 'Add to ' + rowWords(pics.length, some);
+  options($('rtagrm'), 'Take a tag off', names, '');
+  $('rtagrm').hidden = !names.length;
+  if (fresh || some !== drawRollTags.some) say('rtagmsg', !names.length ? 'Now: no tags.' : 'Now: ' + [every.length ? 'on every picture: ' + every.join(', ') : '',
+    part.length ? 'on some: ' + part.map(t => t + ' (' + count.get(t) + ')').join(', ') : ''].filter(Boolean).join('; ') + '.');
+  drawRollTags.some = some;
+}
+async function rollTags(change, words) {
+  const {pics, some} = rowPics();
+  say('rtagmsg', 'Saving…');
+  const r = await post('/api/library/edit', {key: roll.key, files: pics.map(p => p.file), ...change});
+  if (!r.ok) { say('rtagmsg', r.error || 'Could not save.', 'warn'); return false; }
+  const viewing = !$('viewer').hidden;
+  await refresh();
+  if (viewing && items[at]) await show(at, alt);
+  const inApp = (r.problems || []).length;
+  say('rtagmsg', words(rowWords(pics.length, some)) + (inApp ? '. For ' + inApp + ' it is kept in the app only (RAW files and files Lightroom has written into are not changed)' : '') + '.', inApp ? 'warn' : 'ok');
+  return true;
+}
+$('b-rtag').onclick = async () => {
+  const t = splitWords($('rtag').value);
+  if (!t.length) { say('rtagmsg', 'Type a tag first.', 'warn'); $('rtag').focus(); return; }
+  if (await rollTags({add_tags: t}, w => (t.length === 1 ? 'Tag “' + t[0] + '” is' : 'Tags ' + t.join(', ') + ' are') + ' now on ' + w)) $('rtag').value = '';
+};
+$('rtag').addEventListener('keydown', ev => { if (ev.key === 'Enter') $('b-rtag').click(); });
+$('rtagrm').onchange = () => { const t = $('rtagrm').value; if (t) rollTags({remove_tags: [t]}, w => 'Tag “' + t + '” taken off ' + w); };
 
 async function filesDo(path, pics, box) {
   const byKey = new Map();

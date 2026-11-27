@@ -319,3 +319,15 @@ files' tags (EXIF and XMP; pixels untouched). RAW files and files Lightroom has 
 changed: their date is kept in the app's list and put into exported copies. A picture whose date was
 changed by itself (or with a few ticked others) keeps its own date when the roll's date is set again,
 unless "also the pictures with a date of their own" is ticked.
+
+## Tags, whole roll
+
+Under **Photo taken, whole roll**: type one tag or several with commas between them and press
+**Add to all N pictures**. Tags a picture already has stay. The line beside it says which tags are on
+every picture and which on only some; **Take a tag off** removes one tag from every picture of the
+roll. As with tags on ticked pictures, they go into the app's list (`Library.json`) and the files'
+tags, and RAW files and files Lightroom has written into keep them in the app's list only.
+
+Both rows work on the ticked pictures when some are ticked: the label then reads "Photo taken, 5 ticked
+pictures" or "Tags, 5 ticked pictures" and the button "Set for the 5 ticked pictures". A date set that
+way counts as the pictures' own date. With nothing ticked they work on the whole roll.
