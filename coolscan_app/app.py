@@ -25,7 +25,7 @@ from .applog import AppLog
 from .scanner.driver import Cancelled, DriverLog, _lost_scanner, _stopped, clock, explain
 from .imaging.files import encode_png
 from .keepawake import KeepAwake
-try:  # notify.py is optional: it is kept out of git, and the app runs without it
+try:  # notify.py is optional: the app runs without it
     from .extras import notify as notifier
 except ImportError:
     notifier = None

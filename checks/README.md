@@ -16,8 +16,8 @@ python -m pytest -k crop                # only what has "crop" in its name
 ```
 
 GitHub runs the same after every push (`.github/workflows/tests.yml`, on Linux with Python 3.15).
-There `notify.py` and test mode are not in the repository, so their checks are skipped; they run
-on your Mac where those files are.
+There test mode is not in the repository, so its checks are skipped; they run on your Mac where
+those files are.
 
 | File | What it checks |
 | --- | --- |

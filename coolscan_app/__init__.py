@@ -17,6 +17,6 @@ The parts:
     enhance      grain reduction, faded-colour restoration, lining passes up
     autocrop     finding the picture inside a frame
     develop      re-developing finished pictures from RAW scans
-  extras/      optional, kept out of git: notify (messages when a strip is done), testmode (--test)
+  extras/      optional: notify (messages when a strip is done), testmode (--test; kept out of git)
   web/         the page: index.html, style.css, app.js, develop.html, develop.js
 """

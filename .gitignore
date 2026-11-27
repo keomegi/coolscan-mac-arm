@@ -53,10 +53,6 @@ driver-log-copy.txt
 *.msi
 *.cab
 
-# Optional module, kept local only (never commit)
-coolscan_app/extras/notify.py
-coolscan_app/notify.py
-
 # The driver log and the app's lines (logs/driver.log, logs/driver.prev.log)
 logs/
 

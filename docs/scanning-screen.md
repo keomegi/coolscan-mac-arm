@@ -309,9 +309,10 @@ buttons says what is set now.
   "Send a test notification" tries them and says beside the button what happened. An × in the shortcut and topic boxes clears them. (The iMessage option is gone: a message to your own account does
   not ring your phone.)
 
-  These options live in `coolscan_app/extras/notify.py`, which is optional and listed in `.gitignore`,
-  so it is never committed. Without that file the app runs as usual and the box says the
-  messages are not installed; put the file back and restart the app to get them again.
+  These options live in `coolscan_app/extras/notify.py`, which comes with the app. Without that file
+  the app runs as usual and the box says the messages are not installed; put the file back and
+  restart the app to get them again. Where Python has no root certificates of its own (a Mac's
+  python.org Python), ntfy is sent with the Mac's own `curl`, so nothing needs installing.
 - **Photo taken**: type a year (or year-month-day) and the files get that as their EXIF
   "date taken" and as the file's own date, so Apple Photos, Lightroom and Google Photos sort
   them by it. With only a year (`2005`), the files get the day and time of the scan in that
