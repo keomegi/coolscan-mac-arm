@@ -305,7 +305,7 @@ class App(SettingsMixin, FrameSettingsMixin, RollsMixin, ScanMixin, TestMixin, D
             "film_text": self._film_text(), "roll_number": self._roll_number(self.settings["roll"] or ""),
             "sample_name": self._stem(None, number) + ".tif", "next_number": number,
             "film_in": self.film_in if self.settings["auto_thumbnail"] else None,
-            "logs": self.log_summary(),
+            "logs": self.log_summary(), "cache": self.cache_summary(),
             "strip": self.strip_id, "notify": notifier is not None,
             "rolls": self.rolls(), "timing": dict(self.timing, now=time.time()),
             "test": self.test_state() if self.test_mode else None,
@@ -977,6 +977,58 @@ class App(SettingsMixin, FrameSettingsMixin, RollsMixin, ScanMixin, TestMixin, D
         if gone:
             self.say(f"deleted {gone} log file(s) older than {self.applog.days} days")
 
+    def cache_summary(self):
+        """For the page (Settings, Logs), looked at no more than every 15 s: how big the cache is that
+        Clear cache empties (the kept strip, the re-develop view's pictures in memory, Python's compiled
+        files), and, apart from it, the small pictures kept for Scanned pictures, which Clear cache keeps."""
+        at, got = getattr(self, "_cache_summary", (0, None))
+        if got is not None and time.time() - at <= 15:
+            return got
+
+        def held(v, depth=0):   # bytes of the pictures held in memory
+            if isinstance(v, np.ndarray):
+                return v.nbytes
+            if isinstance(v, (bytes, bytearray)):
+                return len(v)
+            if depth < 4 and isinstance(v, dict):
+                return sum(held(x, depth + 1) for x in v.values())
+            if depth < 4 and isinstance(v, (list, tuple)):
+                return sum(held(x, depth + 1) for x in v)
+            return 0
+
+        def files(folder, pattern):
+            n = size = 0
+            try:
+                for f in folder.rglob(pattern):
+                    try:
+                        size += f.stat().st_size
+                        n += 1
+                    except OSError:
+                        pass
+            except OSError:
+                pass
+            return n, size
+
+        try:
+            strip = STRIP_CACHE.stat().st_size
+        except OSError:
+            strip = 0
+        try:
+            develop = held(getattr(self, "dev_cache", None) or {})
+        except Exception:
+            develop = 0
+        compiled = files(Path(__file__).resolve().parent, "*.pyc")[1]
+        from .library import _cache_dir
+        small_folder = _cache_dir()
+        small_n, small = files(small_folder, "*")
+        home = str(Path.home())
+        shown = str(small_folder)
+        got = {"strip": strip, "develop": develop, "compiled": compiled, "bytes": strip + develop + compiled,
+               "small": small, "small_files": small_n,
+               "small_folder": "~" + shown[len(home):] if shown.startswith(home) else shown}
+        self._cache_summary = (time.time(), got)
+        return got
+
     def clear_cache(self):
         """Forget what the app keeps to save time: the strip kept between runs (the next thumbnail is a
         fresh pass), the re-develop view's pictures, and Python's compiled files. Logs, settings, saved
@@ -1004,7 +1056,8 @@ class App(SettingsMixin, FrameSettingsMixin, RollsMixin, ScanMixin, TestMixin, D
             gone.append(f"{compiled} compiled Python file(s)")
         self.say("cache cleared: " + (", ".join(gone) if gone else "there was nothing to clear"))
         self.applog.write("info", "cache", "cleared", cleared=gone)
-        return {"ok": True, "cleared": gone}
+        self._cache_summary = (0, None)
+        return {"ok": True, "cleared": gone, "cache": self.cache_summary()}
 
     def _forget_strip_cache(self):
         try:

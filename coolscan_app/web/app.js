@@ -761,6 +761,7 @@ function drawSummaries(st) {
   $('archtoggle').classList.toggle('on', !!st.archive);
   $('archsub').textContent = st.archive ? 'RAW + Positive' : 'Off · one finished picture';
   $('sum-extra').textContent = (st.archive_default ? 'starts in Archive mode · ' : '') + (st.auto_crop_learn ? '' : 'crop learning off · ') + (!S.notify ? '' : (st.notify_on ? 'notifications: ' + (ways.join(', ') || 'none picked') : 'notifications off') + ' · ') + logs;
+  drawCache(S.cache);
   const L = S.logs;
   $('loginfo').textContent = !L || !L.on ? 'Logs are written when the app runs with the scanner (not with --demo).'
     : L.files + ' file(s), ' + (L.bytes < 1048576 ? Math.ceil(L.bytes / 1024) + ' KB' : (L.bytes / 1048576).toFixed(1) + ' MB') + ' in ' + L.folder;
@@ -1065,11 +1066,22 @@ poll();
 
 // ---------------------------------------------------------------- logs and cache (Settings, Logs)
 $('b-openlogs').onclick = () => api('/api/open_logs');
+const sizeWords = b => b < 1024 ? (b ? '1 KB' : '0 KB') : b < 1048576 ? Math.ceil(b / 1024) + ' KB' : b < 1073741824 ? (b / 1048576).toFixed(1) + ' MB' : (b / 1073741824).toFixed(2) + ' GB';
+// how big the cache is (what Clear cache empties) and, apart from it, the small pictures it keeps
+function drawCache(c) {
+  const el = $('cacheinfo');
+  el.hidden = !c;
+  if (!c) return;
+  el.textContent = 'Cache: ' + sizeWords(c.bytes) + ' (kept strip ' + sizeWords(c.strip) + ', re-develop pictures ' + sizeWords(c.develop)
+    + ', compiled files ' + sizeWords(c.compiled) + '). Clear cache empties this. Small pictures for Scanned pictures: ' + sizeWords(c.small)
+    + ' in ' + c.small_files.toLocaleString('en-GB') + ' file(s), in ' + c.small_folder + '. Clear cache keeps these: they make a roll open quickly.';
+}
 $('b-clearcache').onclick = async () => {
   const r = await api('/api/clear_cache'), m = $('cachemsg');
   m.hidden = false;
   m.textContent = r.ok ? (r.cleared && r.cleared.length ? 'Cleared: ' + r.cleared.join(', ') + '.' : 'There was nothing to clear.')
     : (r.error || 'That did not work.');
+  if (r.cache) { S.cache = r.cache; drawCache(r.cache); }
 };
 
 // ---------------------------------------------------------------- auto crop learning (Settings, Crop)
