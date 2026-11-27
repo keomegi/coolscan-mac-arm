@@ -473,6 +473,11 @@ if sp["suggested"]:
           and not any(abs(z["spot"][0] - q["x"]) < 0.08 and abs(z["spot"][1] - q["y"]) < 0.08 for z in notes["not_film"]), str(notes))
 else:
     check("a suggestion to answer", False, str(sp))
+flatwhite = [np.full((200, 300), 1.0, np.float32)] * 3
+check("a burnt-out spot is told from a measured one", filmfix.burnt_at(flatwhite, 0.5, 0.5) and not filmfix.burnt_at(neg, 0.03, 0.5)
+      and filmfix.sample_burnt([4.9612, 5.0845, 5.124], {"red": 91461, "green": 121491, "blue": 133036})
+      and not filmfix.sample_burnt([4.9249, 5.0468, 5.0924], {"red": 70627, "green": 100506, "blue": 115771}))
+check("more than 12 samples are kept", __import__("coolscan_app.library", fromlist=["x"]).SAMPLES_MOST >= 60)
 check("no picture file was changed", pos_file.read_bytes() == before)
 
 print()

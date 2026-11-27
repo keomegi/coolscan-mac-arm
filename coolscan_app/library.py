@@ -48,7 +48,7 @@ DEVELOPED_FOLDER = "Re-developed"
 SMALL_SIDE = 360          # the small pictures in a folder's grid
 BIG_SIDE = 1600           # the picture on show
 PICTURES_MOST = 2000      # per folder
-SAMPLES_MOST = 12         # spots of clear film kept for a roll's film base
+SAMPLES_MOST = 60         # spots of clear film kept for a roll's film base
 CLEAR_FILE = "ClearFilm.json"   # answers to "clear film?" suggestions, kept with the roll
 CLEAR_MOST = 200
 SPOT_NEAR = 0.08   # as a part of the frame: closer than this is the same spot
@@ -1386,7 +1386,7 @@ class LibraryMixin:
         elif mode == "base":
             if old.get("mode") != "base" and not old.get("base"):
                 return {"ok": False, "error": "Pick the film base on a picture first: open a picture, press Film base and click on clear film."}
-            d.update({k: old[k] for k in (("lo", "hi") if old.get("mode") == "base" else ()) + ("base", "from", "spot", "samples") if k in old})
+            d.update({k: old[k] for k in (("lo", "hi") if old.get("mode") == "base" else ()) + ("base", "from", "spot", "samples", "samples_burnt") if k in old})
             d["balance"] = balance if balance in filmfix.BALANCES else old.get("balance") if old.get("balance") in filmfix.BALANCES else "roll"
         try:
             if mode == "frame" and not old:
@@ -1394,7 +1394,7 @@ class LibraryMixin:
             else:
                 if old.get("base") and mode != "base":
                     d.update({"base": old["base"], "from": old.get("from"), "spot": old.get("spot"), "samples": old.get("samples"),
-                              "balance": old.get("balance"),
+                              "samples_burnt": old.get("samples_burnt"), "balance": old.get("balance"),
                               "base_lo": old.get("lo") if old.get("mode") == "base" else old.get("base_lo"),
                               "base_hi": old.get("hi") if old.get("mode") == "base" else old.get("base_hi")})
                 if mode == "base" and not d.get("lo"):
@@ -1430,6 +1430,10 @@ class LibraryMixin:
             return {"ok": False, "error": "Click on the picture."}
         planes, _ = read_small(raw, 1600)
         base, spread = filmfix.base_at(planes[:3], exposures, x, y)
+        if filmfix.burnt_at(planes[:3], x, y):
+            return {"ok": False, "error": "The clear film is burnt out in this scan (the scanner read pure white there), so its "
+                                          "colour cannot be measured on this picture. Nothing was kept. Take the sample on another "
+                                          "picture of the roll, one where the clear film is not pure white."}
         frame = frame_colour([(np.clip(p, 0, 1) * 65535).astype(np.uint16) for p in planes[:3]], exposures)
         measured = film_profile_from(filmfix.measured_frames(folder))
         hi = (measured or frame or {}).get("hi")
@@ -1619,7 +1623,7 @@ class LibraryMixin:
                 if not lo or not hi:
                     return {"ok": False, "error": "Pick the film base again: open a picture, press Film base and click on clear film."}
                 d = {"mode": "base", "lo": lo, "hi": hi, "base": d["base"], "from": d.get("from"), "spot": d.get("spot"),
-                     "samples": d.get("samples"), "balance": d.get("balance"), "scope": "pictures"}
+                     "samples": d.get("samples"), "samples_burnt": d.get("samples_burnt"), "balance": d.get("balance"), "scope": "pictures"}
                 fresh = True
         try:
             with self.lib_lock:

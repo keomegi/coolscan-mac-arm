@@ -201,6 +201,27 @@ def base_at(planes01, exposures, x, y, box=0.012):
     return med, spread
 
 
+def burnt_at(planes01, x, y, box=0.012):
+    """True when the spot base_at would measure is burnt out in the scan: the scanner read full white
+    there in some colour, so the film is clearer than the scan can tell and its density cannot be
+    measured (what comes out is only the scanner's exposure). Happens to the clear film of frames the
+    scanner exposed long (dense negatives)."""
+    rows, cols = planes01[0].shape
+    h = max(2, int(round(box * max(rows, cols))))
+    r0 = int(min(max(0, y * rows - h), rows - 2 * h)) if rows > 2 * h else 0
+    c0 = int(min(max(0, x * cols - h), cols - 2 * h)) if cols > 2 * h else 0
+    return any(float(np.mean(np.asarray(p[r0:r0 + 2 * h, c0:c0 + 2 * h]) >= 0.99)) > 0.2 for p in planes01[:3])
+
+
+def sample_burnt(base, exposures):
+    """The same for a sample kept earlier, from its numbers alone: a burnt-out spot's density is exactly
+    the scanner's exposure (log10) in that colour."""
+    try:
+        return any(abs(float(b) - float(np.log10(float(exposures[c])))) < 0.004 for b, c in zip(base, ("red", "green", "blue")))
+    except (KeyError, TypeError, ValueError):
+        return False
+
+
 def clear_film(planes01, exposures, most=3):
     """Where a frame as scanned shows clear, unexposed film (the gap between two frames, the film's
     edge): up to `most` spots, the surest first, as {"x", "y" (fractions of the picture), "base" ([r, g, b]

@@ -77,7 +77,7 @@ Code: `coolscan_app/exporting.py`, `web/export.js`; checks `checks/scripts/expor
    **Not film** takes the circle away and it is not suggested there again. Or click anywhere else
    yourself. Nothing is used until you say so.
 3. For a whole roll take a few samples: two or three clicks, then another picture or two the same
-   way. The film base is the average of all the roll's samples (green circles; up to 12, kept as
+   way. The film base is the average of all the roll's samples (green circles; up to 60, kept as
    `"samples"` in `FilmProfile.json`). A sample that is another colour than the rest gets a warning.
    Film base stays on from picture to picture (arrows, the strip of pictures) until it is pressed
    again or Esc.
@@ -85,6 +85,14 @@ Code: `coolscan_app/exporting.py`, `web/export.js`; checks `checks/scripts/expor
    again for that); **Start again** forgets them all.
 4. Choose **This picture** to try it on that picture only, or **Whole roll** to put it on every
    picture of the roll. **Not now** keeps the film base with the roll without using it.
+
+**Burnt-out clear film.** On a frame the scanner exposed long (a dense negative), the clear film
+can come out pure white in the scan. Its colour cannot be measured there: what comes out is only
+the scanner's exposure, a different number on every frame. A click on such a spot is refused and
+says so; take the sample on another picture. (Until 2026-11-27 such clicks were kept, which gave
+Roll 016 a base that was too dense and a blue cast; and only the last 12 samples were kept, which
+dropped good ones. Samples found to be burnt out are set aside as `"samples_burnt"` in
+`FilmProfile.json` and not used.)
 
 **Two ways to use the film base** (the list in the **Film correction, whole roll** row;
 `"balance"` in `FilmProfile.json`):
