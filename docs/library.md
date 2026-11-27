@@ -162,15 +162,16 @@ or on for that picture (ticked pictures: the **Film correction** row). It is kep
 
 **Another film scanned into the roll by mistake.** Every colour negative scanned is compared with
 the roll's frames from earlier strips (once the roll has 3 or more): the colour of the film base,
-that is how much denser the thinnest film is in green and blue than in red. When a strip's is
-clearly another (more than 0.20 in density on its first frame, 0.12 from the second on), an orange
+that is how much denser the thinnest film is in green and blue than in red. When a strip's lies
+clearly outside what the roll's frames already show (by more than 0.20 in density on its first
+frame, 0.12 from the second on), an orange
 bar appears above the frames and the log says so. Until you answer, that strip's frames are
 coloured each on their own (never with the roll's colour) and kept out of the roll's measurements
 (marked `"own"` in `FilmColour.json`, which the Library follows). The bar offers **New roll…**
 (frames already scanned from the strip stay where they are), **Same film** (the marks come off, the
 roll's colour is used again, and the Library shows the frames already scanned with it) and **Keep
 in this roll, own colour**. A frame scanned with "Scan only the cropped part" is not measured, so
-it is not compared. The limits (0.20 and 0.12) are a first guess, not yet tried on real rolls.
+it is not compared. Until 2026-11-27 a strip was compared with the middle of the roll, which called the same film another one when frames had no clear film in them (the thinnest film is then a dark shadow, with the picture's colour): Roll 016, strip from frame 019.
 
 ## Auto crop that learns from your crops
 

@@ -224,6 +224,9 @@ app._note_colour("s2_001", meas(seed=1), EXP)
 check("the same film on a new strip: no warning", app.film_warning_state() is None)
 app.strip_id += 1
 app._note_colour("s3_001", meas((0, 0.02, -0.38), seed=2), EXP)   # an orange-masked film after the yellow one
+check("a strip within what the roll's frames already show is the same film (Roll 016, frames 019-022)", filmfix.base_colour_gap(
+    [{"lo": [5.0, 5.0 + g, 5.0 + b]} for g, b in ((.24, .41), (.19, .29), (.15, .21), (.24, .28), (.15, .33), (.10, .23), (.22, .38), (.29, .51))],
+    [{"lo": [4.9, 4.9 + g, 4.9 + b]} for g, b in ((.15, .19), (.13, .18), (.14, .20), (.13, .16))]) < filmfix.GAP_MORE)
 w = app.film_warning_state()
 check("another film: the screen is told", w is not None and w["frames"] == 1, str(w))
 check("...the log says so", any("looks like another film" in l for l in app.log[-4:]))

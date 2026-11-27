@@ -101,15 +101,30 @@ def base_colour(frames):
     return [float(np.median([lo[1] - lo[0] for lo in good])), float(np.median([lo[2] - lo[0] for lo in good]))]
 
 
+def _base_tints(frames):
+    return [(f["lo"][1] - f["lo"][0], f["lo"][2] - f["lo"][0]) for f in frames
+            if isinstance(f, dict) and len(f.get("lo", ())) == 3]
+
+
 def base_colour_gap(ref, cur):
-    """How far the base colour of the frames `cur` (a strip) is from that of `ref` (the roll before it),
-    in density; None when the roll has too few frames to say."""
-    if len([f for f in ref if isinstance(f, dict)]) < GAP_LEAST:
+    """How far the base colour of the frames `cur` (a strip) lies OUTSIDE what the frames of `ref` (the
+    roll before it) already show, in density; 0 when it is within them, None when the roll has too few
+    frames to say.
+
+    A frame's "lo" is its thinnest film, which is the film base only when the frame has clear film in it.
+    A frame scanned tight to the picture gives its darkest shadow instead, and that has the picture's
+    colour: on one roll (Agfa HDC, Roll 016, 18 frames) it ran from 0.21 to 0.51 in blue against red. So
+    a strip is only another film when it falls outside the roll's own spread, not when it is away from
+    the roll's middle (which called frames 019-022 of that roll another film)."""
+    r, c = _base_tints(ref), _base_tints(cur)
+    if len(r) < GAP_LEAST or not c:
         return None
-    a, b = base_colour(ref), base_colour(cur)
-    if a is None or b is None:
-        return None
-    return max(abs(x - y) for x, y in zip(a, b))
+    gap = 0.0
+    for k in (0, 1):
+        have = [t[k] for t in r]
+        now = float(np.median([t[k] for t in c]))
+        gap = max(gap, min(have) - now, now - max(have))
+    return gap
 
 
 def roll_numbers(folder, d=None):
