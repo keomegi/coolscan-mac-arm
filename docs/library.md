@@ -64,9 +64,40 @@ Code: `coolscan_app/exporting.py`, `web/export.js`; checks `checks/scripts/expor
 1. Open a picture of the roll and press **Film base** (key B). The frame is shown as it was
    scanned, as a negative.
 2. Click on clear film: the strip between two pictures or along the film edge, the lightest orange
-   or yellow part. Not the black holder and not the picture.
-3. Choose **This picture** to try it on that picture only, or **Whole roll** to put it on every
+   or yellow part. Not the black holder and not the picture. A dashed blue circle ("clear film?")
+   marks where the app thinks clear film is; click it if it is right, or click anywhere else.
+   Nothing is used until you click.
+3. For a whole roll take a few samples: two or three clicks, then another picture or two the same
+   way. The film base is the average of all the roll's samples (green circles; up to 12, kept as
+   `"samples"` in `FilmProfile.json`). A sample that is another colour than the rest gets a warning.
+   **Start again** forgets them.
+4. Choose **This picture** to try it on that picture only, or **Whole roll** to put it on every
    picture of the roll. **Not now** keeps the film base with the roll without using it.
+
+**Two ways to use the film base** (the list in the **Film correction, whole roll** row;
+`"balance"` in `FilmProfile.json`):
+
+- **Film base alone** (`plain`, what a first pick gets): each colour starts at the film base and
+  all three run alike from there. It takes the film's orange colour off and assumes nothing about
+  the pictures. For ordinary film (Kodak, Fuji, Agfa).
+- **Film base, evened out over the roll** (`roll`; rolls picked before 2026-11-27 are this): on
+  top of the base, the colours are balanced over all the roll's frames (the colour curve below).
+  For old or faded film whose colour layers have drifted apart (Orwocolor, Svema). It assumes the
+  roll as a whole has no colour of its own, so a roll that is mostly one colour comes out with the
+  opposite cast: Roll 015 (Kodak Gold, Christmas, red curtains and carpet) turned green with it,
+  and is right with the base alone.
+
+**Where a picture's colour comes from** is written beside the open picture, next to the Film
+correction button: "Colour: roll's film base", "roll's film base, evened out", "evened out over the
+roll" or "this frame alone" (correction off for it, or none on the roll).
+
+How the clear film is found for the dashed circle (`filmfix.clear_film`): the frame as scanned is
+cut into small blocks; even blocks that are not burnt out are kept, and of those the thinnest;
+touching blocks make a patch, patches at the frame's rim come first, then the bigger ones. It is a
+fixed rule, not something learned from your picks, and it only ever suggests. A circle is shown
+only for a patch at the rim that is big enough to be a gap or the film's edge and, once the roll has
+samples, about their colour. A frame scanned tight to its picture has no clear film in it, and gets
+no circle (tried on Rolls 009, 011, 012, 013, 015 and 016 on 2026-11-27).
 
 Pictures with the correction on show **🎞 film corrected** under them. **Film correction** beside an
 open picture switches it off or on for that picture; for several at once tick them and use

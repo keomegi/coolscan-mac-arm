@@ -30,6 +30,8 @@ ROLL_FILE = "FilmProfile.json"
 MODES = ("frame", "roll", "profile", "base")
 MODE_WORDS = {"frame": "each frame on its own", "roll": "this roll's own frames",
               "profile": "a saved film profile", "base": "the film base picked in the Library"}
+# a picked film base is used in one of two ways ("balance" in the roll's file; none = "roll", as before):
+BALANCES = {"plain": "the film base alone", "roll": "the film base, colours evened out over the roll"}
 
 
 # ---------------------------------------------------------------- the roll's file
@@ -119,6 +121,16 @@ def roll_numbers(folder, d=None):
     if d["mode"] == "roll":
         p = film_profile_from(measured_frames(folder))
         return _numbers(p["lo"], p["hi"], p.get("curve")) if p else None
+    if d["mode"] == "base" and d.get("balance") == "plain":
+        # the picked base alone: each colour starts at the film base and all three run alike from there
+        # (what the film's maker made them do). Nothing is taken from what the roll's pictures show, so a
+        # roll full of one colour (red curtains, grass) keeps it.
+        try:
+            lo, hi = [float(v) for v in d["lo"]], [float(v) for v in d["hi"]]
+            span = sorted(h - a for a, h in zip(lo, hi))[1]
+            return _numbers(lo, [a + span for a in lo])
+        except (KeyError, TypeError, ValueError, IndexError):
+            return None
     if d["mode"] == "base":
         # the picked base says where the film starts; how its colours run from there is the roll's own
         try:
@@ -170,6 +182,83 @@ def base_at(planes01, exposures, x, y, box=0.012):
     med = [float(np.median(v)) for v in d]
     spread = max(float(np.percentile(v, 90) - np.percentile(v, 10)) for v in d)
     return med, spread
+
+
+def clear_film(planes01, exposures, most=3):
+    """Where a frame as scanned shows clear, unexposed film (the gap between two frames, the film's
+    edge): up to `most` spots, the surest first, as {"x", "y" (fractions of the picture), "base" ([r, g, b]
+    densities there), "size" (how much of the frame the patch is)}. Only a suggestion for the person
+    to accept or move: nothing is ever coloured from it by itself.
+
+    Clear film is the thinnest film there is in a frame, and it is even. So the frame is cut into small
+    blocks; even blocks that are not burnt out (a hole, no film in the holder) are kept, and of those
+    the ones about as thin as the thinnest. Blocks that touch make a patch; patches at the frame's rim
+    come first (deep shadows inside a picture can be nearly as thin), then the bigger ones."""
+    try:
+        dens = density([np.asarray(p, np.float32) for p in planes01[:3]], exposures)
+    except (KeyError, TypeError, ValueError):
+        return []
+    rows, cols = dens[0].shape
+    b = max(4, int(round(max(rows, cols) / 120)))
+    nr, nc = rows // b, cols // b
+    if nr < 6 or nc < 6:
+        return []
+    med, spread, burnt = [], np.zeros((nr, nc), np.float32), np.zeros((nr, nc), bool)
+    for d, p in zip(dens, planes01[:3]):
+        blocks = d[:nr * b, :nc * b].reshape(nr, b, nc, b).transpose(0, 2, 1, 3).reshape(nr, nc, b * b)
+        lo, mid, hi = np.percentile(blocks, (10, 50, 90), axis=2)
+        med.append(mid.astype(np.float32))
+        spread = np.maximum(spread, (hi - lo).astype(np.float32))
+        raw = np.asarray(p, np.float32)[:nr * b, :nc * b].reshape(nr, b, nc, b).transpose(0, 2, 1, 3).reshape(nr, nc, b * b)
+        burnt |= np.median(raw, axis=2) >= 0.99
+    total = med[0] + med[1] + med[2]
+    even = (spread < 0.06) & ~burnt
+    if int(even.sum()) < 4:
+        return []
+    thin = float(np.percentile(total[even], 1))
+    keep = even & (total <= thin + 0.06)
+    # patches of touching blocks
+    label = np.zeros((nr, nc), np.int32)
+    patches = []
+    for r, c in zip(*np.nonzero(keep)):
+        if label[r, c]:
+            continue
+        n = len(patches) + 1
+        stack, cells = [(int(r), int(c))], []
+        label[r, c] = n
+        while stack:
+            y, x = stack.pop()
+            cells.append((y, x))
+            for yy, xx in ((y - 1, x), (y + 1, x), (y, x - 1), (y, x + 1)):
+                if 0 <= yy < nr and 0 <= xx < nc and keep[yy, xx] and not label[yy, xx]:
+                    label[yy, xx] = n
+                    stack.append((yy, xx))
+        patches.append(cells)
+    out = []
+    rim_r, rim_c = max(1, nr // 12), max(1, nc // 12)
+    for cells in patches:
+        if len(cells) < 4:
+            continue
+        ys, xs = np.array([c[0] for c in cells]), np.array([c[1] for c in cells])
+        rim = bool((ys < rim_r).any() or (ys >= nr - rim_r).any() or (xs < rim_c).any() or (xs >= nc - rim_c).any())
+        # the spot: the block of the patch deepest inside it (farthest from blocks that are not the patch)
+        inside = np.zeros((nr + 2, nc + 2), bool)
+        inside[ys + 1, xs + 1] = True
+        depth = np.zeros(len(cells), np.int32)
+        cur = inside.copy()
+        for _ in range(max(nr, nc)):
+            cur = cur & np.roll(cur, 1, 0) & np.roll(cur, -1, 0) & np.roll(cur, 1, 1) & np.roll(cur, -1, 1)
+            alive = cur[ys + 1, xs + 1]
+            if not alive.any():
+                break
+            depth += alive
+        best = np.nonzero(depth == depth.max())[0]
+        k = best[int(np.argmin((ys[best] - ys[best].mean()) ** 2 + (xs[best] - xs[best].mean()) ** 2))]
+        out.append({"x": round(float((xs[k] + 0.5) * b / cols), 4), "y": round(float((ys[k] + 0.5) * b / rows), 4),
+                    "base": [round(float(np.median(m[ys, xs])), 4) for m in med],
+                    "size": round(len(cells) / float(nr * nc), 4), "rim": rim})
+    out.sort(key=lambda s: (not s["rim"], -s["size"]))
+    return out[:most]
 
 
 # ---------------------------------------------------------------- putting the colour onto a saved picture

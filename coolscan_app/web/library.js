@@ -499,16 +499,20 @@ function drawFilmColour(fc) {
   const add = (v, t) => { const o = el('option', null, t); o.value = v; sel.appendChild(o); };
   const some = fc.scope === 'pictures' && fc.mode !== 'frame';   // on for the pictures it was switched on for only
   add('frame', 'Off (pictures as saved)');
-  add('roll', "From this roll's own frames (" + fc.measured + ' measured)');
-  if (fc.mode === 'base' || fc.has_base) add('base', 'From the film base picked' + (fc.base_from ? ' on ' + fc.base_from.split('/').pop() : ''));
+  if (fc.mode === 'base' || fc.has_base) {
+    const n = fc.samples || 1, sm = ' (' + n + (n === 1 ? ' sample)' : ' samples)');
+    add('base:plain', 'Film base alone' + sm + ': ordinary film');
+    add('base:roll', 'Film base, evened out over the roll' + sm + ': faded film (Orwocolor)');
+  }
+  add('roll', 'Evened out over the roll, no film base (' + fc.measured + ' frames measured)');
   for (const n of fc.profiles) add('profile:' + n, 'Film profile: ' + n);
   if (fc.mode === 'profile' && fc.name && !fc.profiles.includes(fc.name)) add('profile:' + fc.name, 'Film profile: ' + fc.name + ' (kept with this roll)');
   if (some) { add('some', 'On ' + (fc.used || 0) + ' of ' + (fc.of || 0) + ' pictures only'); sel.lastChild.disabled = true; }
-  sel.value = some ? 'some' : fc.mode === 'profile' ? 'profile:' + fc.name : fc.mode;
+  sel.value = some ? 'some' : fc.mode === 'profile' ? 'profile:' + fc.name : fc.mode === 'base' ? 'base:' + (fc.balance || 'roll') : fc.mode;
   $('b-fcolall').hidden = !(some || (fc.mode === 'frame' && fc.has_base));
   let words = '';
   if (!fc.raw) words = 'Shown only on pictures with a RAW file (Archive mode): this folder has none.';
-  else if (some) words = 'On for ' + (fc.used || 0) + ' of ' + (fc.of || 0) + ' pictures, from the film base. The files are not changed.';
+  else if (some) words = 'On for ' + (fc.used || 0) + ' of ' + (fc.of || 0) + ' pictures, from the film base' + (fc.balance === 'plain' ? ' alone' : ', evened out over the roll') + '. The files are not changed.';
   else if (fc.mode === 'frame') words = fc.has_base ? 'A film base is kept with this roll, and no picture uses it yet.' : 'Off: pictures are shown as they were saved.';
   else if (fc.mode === 'roll' && !fc.numbers) words = 'Needs ' + fc.least + ' measured frames: shown as saved until then.';
   else words = 'On for the whole roll (' + (fc.used || 0) + ' pictures). The files are not changed; "Show original" shows them as saved.';
@@ -525,9 +529,9 @@ $('b-fcolall').onclick = async () => {
 };
 $('fcol').onchange = async () => {
   if (!roll || roll.key == null) return;
-  const v = $('fcol').value, mode = v.startsWith('profile:') ? 'profile' : v;
+  const v = $('fcol').value, mode = v.startsWith('profile:') ? 'profile' : v.startsWith('base:') ? 'base' : v;
   say('fcolmsg', 'Saving…');
-  const r = await post('/api/library/film_colour', {key: roll.key, mode, name: mode === 'profile' ? v.slice(8) : ''});
+  const r = await post('/api/library/film_colour', {key: roll.key, mode, name: mode === 'profile' ? v.slice(8) : '', balance: mode === 'base' ? v.slice(5) : null});
   if (!r.ok) { say('fcolmsg', r.error || 'That did not work.', 'warn'); drawFilmColour(roll.film_colour); return; }
   stamp++;
   await refresh();
@@ -572,6 +576,9 @@ async function show(i, other) {
   const fc0 = info && info.film_colour;
   $('b-own').hidden = !(fc0 && info.raw && !isRaw && !roll.search && (fc0.mode !== 'frame' || fc0.has_base) && (!s0.film || s0.film === 'negative'));
   $('b-own').setAttribute('aria-pressed', String(!!(fc0 && fc0.on)));
+  const tag = $('fctag'), src = fc0 && fc0.source;   // where this picture's colour comes from, in sight
+  tag.hidden = $('b-own').hidden || !src;
+  if (src) { tag.textContent = 'Colour: ' + src[0].charAt(0).toLowerCase() + src[0].slice(1); tag.title = src[1]; tag.className = fc0.on ? 'on' : ''; }
   $('b-crop').hidden = $('b-turnl').hidden = $('b-turnr').hidden = isRaw;  // a RAW file is cropped on the Re-develop page
   drawOrig();
   drawInfo(r);
@@ -782,6 +789,7 @@ function drawInfo(r) {
   const fcol = r.film_colour;
   if (fcol && (fcol.mode !== 'frame' || fcol.why || fcol.own)) {
     dl = section('Film correction');
+    if (fcol.source) row(dl, 'Colour from', fcol.source[1]);
     row(dl, 'This roll', fcol.mode === 'frame' ? 'off' : 'from ' + fcol.words + (fcol.scope === 'pictures' ? ', on picked pictures only' : ''));
     row(dl, 'This picture', fcol.mode !== 'frame' && !fcol.on && !fcol.own ? 'off: shown as saved' : fcol.own && !fcol.applied ? 'its own colour, not the roll\'s' + (fcol.why ? '. ' + fcol.why : '') : fcol.applied && fcol.own ? 'shown with its own colour, not the roll\'s (the file is not changed)' : fcol.applied ? 'shown with it (the file is not changed)' + (fcol.tone ? ', ' + (fcol.tone === 'nikon' ? 'Nikon Scan' : 'flat') + ' tone kept' : '')
       : (fcol.why || 'shown as saved'));
@@ -1143,6 +1151,7 @@ $('a-rollcol').onclick = async () => {
 function hideBaseAsk() { $('baseask').hidden = true; }
 async function useBase(use) {
   const p = items[at];
+  stopBase();
   hideBaseAsk();
   say('cropmsg', 'Saving…');
   const r = await post('/api/library/film_use', {key: p.key, use, files: [p.file], base: true});
@@ -1153,45 +1162,80 @@ async function useBase(use) {
 }
 $('b-baseone').onclick = () => useBase('pictures');
 $('b-baseall').onclick = () => useBase('roll');
-$('b-basenone').onclick = () => { hideBaseAsk(); say('cropmsg', 'The film base is kept with this roll. Press Film correction to use it on a picture.'); };
+$('b-basenone').onclick = () => { const was = picking; stopBase(); hideBaseAsk(); if (was) $('big').src = bigURL(items[at], current(), viewOrig ? 'original' : 'edited'); say('cropmsg', 'The film base is kept with this roll. Press Film correction to use it on a picture.'); };
+let baseFresh = false;   // Start again was pressed: the next click starts a new set of samples
+function clearSpots() { for (const e of [...$('imgwrap').querySelectorAll('.bspot')]) e.remove(); }
+function addSpot(x, y, suggested) {
+  const e = el('i', 'bspot' + (suggested ? ' sug' + (x > 0.7 ? ' left' : '') : ''));
+  e.style.left = (x * 100) + '%'; e.style.top = (y * 100) + '%';
+  e.title = suggested ? 'The app thinks this is clear film. Click it to take a sample here, or click somewhere else.' : 'A sample you took';
+  $('imgwrap').appendChild(e);
+}
+function drawBaseCount(fc) {
+  if (!fc || !fc.has_base) { $('basecount').textContent = ''; return; }
+  const n = fc.samples || 1, m = fc.sample_pictures || 1;
+  $('basecount').textContent = 'Film base: ' + (n === 1 ? '1 sample' : 'the average of ' + n + ' samples from ' + m + (m === 1 ? ' picture' : ' pictures'))
+    + '. For a whole roll take a few: click more clear film here, or open another picture and press Film base.';
+}
 function stopBase() {
   if (!picking) return;
   picking = false;
   $('stage').classList.remove('picking');
   $('b-base').setAttribute('aria-pressed', 'false');
   $('basemark').hidden = true;
+  clearSpots();
 }
-$('b-base').onclick = () => {
-  const p = items[at];
-  if (picking) { stopBase(); $('big').src = bigURL(p, current(), viewOrig ? 'original' : 'edited'); say('cropmsg', ''); return; }
-  stopCrop(); setCompare(false); hideBaseAsk();
+async function startBase() {
+  const p = items[at], file = current();
+  stopCrop(); setCompare(false);
   picking = true;
   $('stage').classList.add('picking');
   $('b-base').setAttribute('aria-pressed', 'true');
   $('loading').hidden = false; $('loading').textContent = 'Loading the frame as scanned…';
   $('big').onload = () => { $('loading').hidden = true; };
-  $('big').src = bigURL(p, current(), 'negative');
+  $('big').src = bigURL(p, file, 'negative');
   say('cropmsg', 'This is the whole frame as scanned. Click on clear film: the strip between two frames or along the film edge, '
-    + 'where nothing was exposed (the lightest, orange or yellow part), not the holder. You then choose this picture or the whole roll. Esc or Film base again to stop.');
+    + 'where nothing was exposed (the lightest, orange or yellow part), not the holder. Esc or Film base again to stop.');
+  const fc = roll && !roll.search ? roll.film_colour : null;
+  if (fc && fc.has_base && !baseFresh) { drawBaseCount(fc); $('baseask').hidden = false; }
+  const r = await getJSON('/api/library/film_spots?' + q({key: p.key, file}));
+  if (!picking || items[at] !== p || current() !== file || !r.ok) return;
+  clearSpots();
+  if (!baseFresh) for (const sp of r.samples || []) addSpot(sp[0], sp[1], false);
+  for (const sp of r.suggested || []) addSpot(sp.x, sp.y, true);
+  if ((r.suggested || []).length) say('cropmsg', 'This is the whole frame as scanned. The dashed blue circle is where the app thinks clear film is: '
+    + 'click it if it is right, or click any other clear film (between two frames or along the film edge, not the holder). Nothing is used until you click.');
+}
+$('b-base').onclick = () => {
+  const p = items[at];
+  if (picking) { stopBase(); hideBaseAsk(); $('big').src = bigURL(p, current(), viewOrig ? 'original' : 'edited'); say('cropmsg', ''); return; }
+  hideBaseAsk();
+  startBase();
+};
+$('b-basefresh').onclick = () => {
+  baseFresh = true;
+  hideBaseAsk();
+  if (picking) { for (const e of [...$('imgwrap').querySelectorAll('.bspot:not(.sug)')]) e.remove(); say('cropmsg', 'Click on clear film: this starts a new film base for the roll. The samples kept so far stay until you click.'); }
+  else startBase();
 };
 $('big').addEventListener('click', async ev => {
   if (!picking) return;
   const b = $('big').getBoundingClientRect();
   const x = (ev.clientX - b.left) / b.width, y = (ev.clientY - b.top) / b.height;
   if (x < 0 || x > 1 || y < 0 || y > 1) return;
-  const m = $('basemark'), w = $('imgwrap').getBoundingClientRect();
-  m.style.left = (ev.clientX - w.left) + 'px'; m.style.top = (ev.clientY - w.top) + 'px'; m.hidden = false;
   say('cropmsg', 'Measuring the film base…');
-  const p = items[at];
-  const r = await post('/api/library/film_base', {key: p.key, file: current(), x, y, use: ''});
+  const p = items[at], file = current();
+  const r = await post('/api/library/film_base', {key: p.key, file, x, y, use: '', fresh: baseFresh});
   if (!r.ok) { say('cropmsg', r.error || 'That did not work.', 'warn'); return; }
-  stopBase();
+  if (baseFresh) { baseFresh = false; for (const e of [...$('imgwrap').querySelectorAll('.bspot:not(.sug)')]) e.remove(); }
   stamp++;
   await refresh();
+  if (!items[at] || items[at].key !== p.key || current() !== file) return;
+  if (picking) addSpot(x, y, false);   // stays on the frame as scanned, for more samples
   if (roll && !roll.search) drawFilmColour(roll.film_colour);
-  await show(at, alt);
+  drawBaseCount(r.film_colour);
   $('baseask').hidden = false;
-  say('cropmsg', 'Film base measured and kept with this roll.' + (r.warn ? ' ' + r.warn : ''), r.warn ? 'warn' : 'ok');
+  say('cropmsg', 'Sample taken and kept with this roll.' + (r.warn ? ' ' + r.warn : ''), r.warn ? 'warn' : 'ok');
 });
 
 // ---------------------------------------------------------------- keys

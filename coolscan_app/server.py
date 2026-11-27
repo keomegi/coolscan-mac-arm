@@ -116,6 +116,8 @@ def make_handler(app):
                         return self._send(app.library_redo(take=q.get("take") == "1"))
                     if path == "/api/library/rescan":
                         return self._send(app.library_rescan())
+                    if path == "/api/library/film_spots":
+                        return self._send(app.library_film_spots(q.get("key", ""), q.get("file", "")))
                     if path == "/api/library/info":
                         return self._send(app.library_info(q.get("key", ""), q.get("file", "")))
                     if path in ("/library/small.png", "/library/big.png"):
@@ -186,9 +188,9 @@ def make_handler(app):
                     if path == "/api/library/camera":
                         return self._send(app.library_camera(key, body.get("camera", "")))
                     if path == "/api/library/film_colour":
-                        return self._send(app.library_film_colour(key, body.get("mode"), body.get("name") or ""))
+                        return self._send(app.library_film_colour(key, body.get("mode"), body.get("name") or "", body.get("balance")))
                     if path == "/api/library/film_base":
-                        return self._send(app.library_film_base(key, rel, body.get("x"), body.get("y"), str(body.get("use", "roll") or "")))
+                        return self._send(app.library_film_base(key, rel, body.get("x"), body.get("y"), str(body.get("use", "roll") or ""), bool(body.get("fresh"))))
                     if path == "/api/library/film_use":
                         return self._send(app.library_film_use(key, body.get("use"), body.get("files") or ([rel] if rel else []), bool(body.get("base"))))
                     if path == "/api/library/to_develop":

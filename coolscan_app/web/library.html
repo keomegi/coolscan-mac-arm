@@ -126,6 +126,12 @@ table.clr th:first-child,table.clr td:first-child{padding-left:0}
 #fcolrow label{white-space:nowrap}
 #stage.picking #big{cursor:crosshair}
 #basemark{position:absolute;width:22px;height:22px;margin:-12px 0 0 -12px;border:2px solid #2f9e44;border-radius:50%;pointer-events:none}
+.bspot{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border:2px solid #2f9e44;border-radius:50%;pointer-events:none;box-shadow:0 0 0 1px #fff}
+.bspot.sug{border-style:dashed;border-color:#1e78ff}
+.bspot.sug::after{content:"clear film?";position:absolute;left:30px;top:3px;font-size:11px;line-height:1.3;white-space:nowrap;color:#fff;background:#1e78ff;border-radius:3px;padding:1px 5px}
+.bspot.sug.left::after{left:auto;right:30px}
+#fctag{font-size:12px;color:var(--ink2);white-space:nowrap}
+#fctag.on{color:var(--acc)}
 .ok{color:var(--ok)}
 .warn{color:var(--warn)}
 #search{width:calc(100% - 28px);margin:0 14px 8px;height:28px;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink);font:inherit}
@@ -240,9 +246,11 @@ table.clr th:first-child,table.clr td:first-child{padding-left:0}
 <details class="hint" id="fcolhelp" hidden style="margin:-10px 0 14px"><summary>How to use film correction</summary>
 <p style="margin:6px 0">Film correction sets the colours of colour negatives from the film itself, which helps most with films whose colours come out wrong (Orwocolor, old or faded film). It needs the RAW file that Archive mode keeps.</p>
 <ol style="margin:6px 0 6px 20px;padding:0"><li>Open a picture and press <b>Film base</b>. The frame is shown as it was scanned, as a negative.</li>
-<li>Click on clear film: the strip between two pictures or along the film edge, the lightest orange or yellow part. Not the black holder and not the picture.</li>
+<li>Click on clear film: the strip between two pictures or along the film edge, the lightest orange or yellow part. Not the black holder and not the picture. A dashed blue circle marks where the app thinks clear film is: click it if it is right, or click somewhere else. Nothing is used until you click.</li>
+<li>For a whole roll take a few samples: click two or three spots, then open another picture or two and do the same. The film base is the average of all your samples (green circles). <b>Start again</b> forgets them.</li>
 <li>Choose <b>This picture</b> to try it on one picture, or <b>Whole roll</b> to put it on every picture of the roll.</li></ol>
-<p style="margin:6px 0">Pictures with it on show <b>🎞 film corrected</b> under them. <b>Film correction</b> beside an open picture switches it off or on for that picture, and for several at once tick them and use <b>Film correction</b> in the row of actions. To take it off the whole roll choose <i>Off</i> in the list above. The picture files are never changed: <b>Show original</b> shows a picture as it was saved, and <b>Export</b> makes a copy with the correction in it.</p></details>
+<p style="margin:6px 0">The list above has two ways to use the film base. <b>Film base alone</b> is for ordinary film (Kodak, Fuji, Agfa): it takes off the film's orange colour and nothing else. <b>Film base, evened out over the roll</b> is for old or faded film (Orwocolor, Svema) whose colours have drifted apart: it also balances the colours over all the roll's pictures, which goes wrong on a roll that is mostly one colour (it turns a roll full of red greenish).</p>
+<p style="margin:6px 0">Pictures with it on show <b>🎞 film corrected</b> under them, and beside an open picture a note says where its colour comes from: the roll's film base, or this frame alone. <b>Film correction</b> beside an open picture switches it off or on for that picture, and for several at once tick them and use <b>Film correction</b> in the row of actions. To take it off the whole roll choose <i>Off</i> in the list above. The picture files are never changed: <b>Show original</b> shows a picture as it was saved, and <b>Export</b> makes a copy with the correction in it.</p></details>
 <div class="toolbar" id="filters">
 <label>Stars<select id="f-stars"><option value="0">Any</option><option value="1">★ 1 or more</option><option value="2">★★ 2+</option><option value="3">★★★ 3+</option><option value="4">★★★★ 4+</option><option value="5">★★★★★</option></select></label>
 <label>Flag<select id="f-flag"><option value="">Any</option><option value="pick">Picks</option><option value="notreject">Not rejected</option><option value="reject">Rejected</option><option value="rescan">🎞 Tagged to scan again</option></select></label>
@@ -318,12 +326,13 @@ table.clr th:first-child,table.clr td:first-child{padding-left:0}
 <button class="primary" id="b-cropsave" hidden disabled title="Keep this crop (the file itself is not changed)">Done</button>
 <button id="b-base" hidden aria-pressed="false" title="Show the frame as scanned and click on the clear film between or beside the pictures. The film base is kept with the roll; you then choose this picture or the whole roll (B)">Film base</button>
 <button id="b-own" hidden aria-pressed="false" title="This roll's film correction on this picture: on or off (kept as a setting; the file is not changed)">Film correction</button>
+<span id="fctag" hidden></span>
 <button id="b-reset" hidden title="Take the crop and turn off">Reset</button>
 <button id="b-export" title="A copy of this picture for use elsewhere, with its crop, turn and colour put in: choose the folder, name, kind of file, size and metadata">Export</button>
 </div></div>
 <div id="strip" role="list" aria-label="Pictures in this folder"></div>
 <aside id="info" aria-label="About this picture"><p class="hint" id="cropmsg" role="status"></p>
-<div id="baseask" hidden><b>Use the film base on</b><div class="btnrow"><button class="primary" id="b-baseone" title="Only this picture is shown with the film correction; the rest of the roll stays as it is">This picture</button><button id="b-baseall" title="Every picture of this roll is shown with the film correction">Whole roll</button><button id="b-basenone" title="Keep the film base with the roll and use it later">Not now</button></div></div>
+<div id="baseask" hidden><p class="hint" id="basecount" style="margin:0 0 6px"></p><b>Use the film base on</b><div class="btnrow"><button class="primary" id="b-baseone" title="Only this picture is shown with the film correction; the rest of the roll stays as it is">This picture</button><button id="b-baseall" title="Every picture of this roll is shown with the film correction">Whole roll</button><button id="b-basenone" title="Keep the film base with the roll and use it later">Not now</button><button id="b-basefresh" title="Forget the samples kept for this roll: your next click starts a new film base">Start again</button></div></div>
 <div id="cropnums" hidden><b>Trim from each edge, in pixels</b>
 <div class="cnrow"><label for="cn-l">Left</label><span><input type="number" id="cn-l" min="0" step="1"> <span class="pc" id="cp-l"></span></span>
 <label for="cn-r">Right</label><span><input type="number" id="cn-r" min="0" step="1"> <span class="pc" id="cp-r"></span></span>

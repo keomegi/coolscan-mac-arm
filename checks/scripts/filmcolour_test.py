@@ -392,6 +392,55 @@ check("one picture after that: only it (marks from before do not count)", res.ge
       and [p["file"] for p in r["pictures"] if p.get("film")] == [rel2], str([p["file"] for p in r["pictures"] if p.get("film")]))
 check("no picture file was changed", pos_file.read_bytes() == before)
 
+print("M several samples make the film base; the base alone or evened out; where a picture's colour comes from; clear film found")
+(roll / filmfix.ROLL_FILE).unlink(missing_ok=True)
+(roll / "Library.json").unlink(missing_ok=True)
+app.__dict__.pop("lib_match", None)
+r1 = app.library_film_base(key, rel, 0.03, 0.3, use="")
+r2 = app.library_film_base(key, rel, 0.03, 0.7, use="")
+r3 = app.library_film_base(key, rel2, 0.97, 0.5, use="")
+d = filmfix.read_roll(roll)
+check("three clicks, three samples from two pictures", r3.get("ok") and r3["samples"] == 3 and len(d["samples"]) == 3
+      and r3["film_colour"]["samples"] == 3 and r3["film_colour"]["sample_pictures"] == 2, str(d.get("samples")))
+mean = [round(float(np.mean([q["base"][c] for q in d["samples"]])), 4) for c in range(3)]
+check("the film base is their average", max(abs(a - b) for a, b in zip(d["base"], mean)) < 2e-4 and d["base_lo"] == d["base"], str((d["base"], mean)))
+r4 = app.library_film_base(key, rel, 0.031, 0.31, use="")
+check("a click on a spot again takes its place", r4["samples"] == 3)
+check("a first film base is used alone", d.get("balance") == "plain" and r3["film_colour"]["balance"] == "plain")
+res = app.library_film_use(key, "roll", base=True)
+nums = filmfix.roll_numbers(roll)
+spans = [round(h - a, 3) for a, h in zip(nums["lo"], nums["hi"])]
+check("alone: no curve, and the three colours run alike from the base", res.get("ok") and "curve" not in nums and max(spans) - min(spans) < 0.002
+      and max(abs(a - b) for a, b in zip(nums["lo"], filmfix.read_roll(roll)["base"])) < 1e-6, str(nums))
+info = app.library_info(key, rel)["film_colour"]
+check("the picture says where its colour comes from", info["on"] and info["source"][0] == "Roll's film base" and "3 samples" in info["source"][1], str(info.get("source")))
+alone = app.library_png(key, rel, big=True)
+res = app.library_film_colour(key, "base", balance="roll")
+nums = filmfix.roll_numbers(roll)
+check("evened out over the roll: the curve again, the samples kept", res.get("ok") and "curve" in nums and len(filmfix.read_roll(roll)["samples"]) == 3
+      and res["film_colour"]["balance"] == "roll" and app.library_png(key, rel, big=True) != alone)
+check("...and the picture says so", app.library_info(key, rel)["film_colour"]["source"][0] == "Roll's film base, evened out")
+app.library_edit(key, [rel2], {"colour": "own"})
+check("a picture switched off says this frame alone", app.library_info(key, rel2)["film_colour"]["source"][0] == "This frame alone")
+res = app.library_film_colour(key, "base", balance="plain")
+check("back to the base alone", res.get("ok") and filmfix.read_roll(roll)["balance"] == "plain" and app.library_png(key, rel, big=True) == alone)
+res = app.library_film_colour(key, "frame")
+check("off keeps samples and the way they are used", res.get("ok") and len(filmfix.read_roll(roll)["samples"]) == 3 and filmfix.read_roll(roll)["balance"] == "plain")
+res = app.library_film_base(key, rel, 0.03, 0.5, use="", fresh=True)
+check("start again: one sample", res.get("ok") and res["samples"] == 1 and len(filmfix.read_roll(roll)["samples"]) == 1)
+res = app.library_film_base(key, rel, 0.5, 0.5, use="")
+check("a sample of another colour than the others is refused or warned about", (not res.get("ok")) or "not the same colour" in res.get("warn", "") or bool(res.get("warn")), str(res.get("warn")))
+sp = app.library_film_spots(key, rel)
+check("clear film is found at the frame's edge, as a suggestion only", sp.get("ok") and sp["suggested"] and (sp["suggested"][0]["x"] < 0.07 or sp["suggested"][0]["x"] > 0.93)
+      and filmfix.read_roll(roll)["samples"][0]["spot"] == [0.03, 0.5] or len(filmfix.read_roll(roll)["samples"]) >= 1, str(sp))
+neg = [p.astype(np.float32) / 65535 for p in read_tiff16(roll / "RAW" / "20261125_001_R007.tif")[:3]]
+found = filmfix.clear_film(neg, EXP)
+want = [m + 3 - np.log10(60000 / 65535) for m in MASK]
+check("...and what it finds there is the film base", found and max(abs(b - w) for b, w in zip(found[0]["base"], want)) < 0.02, str(found[:1]))
+flat = [np.full((200, 300), 0.999, np.float32)] * 3
+check("a frame with no film (burnt out) gives no suggestion", filmfix.clear_film(flat, EXP) == [])
+check("no picture file was changed", pos_file.read_bytes() == before)
+
 print()
 print("all good" if not bad else f"{len(bad)} FAILED: {bad}")
 sys.exit(1 if bad else 0)

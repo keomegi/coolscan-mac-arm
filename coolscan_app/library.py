@@ -48,6 +48,7 @@ DEVELOPED_FOLDER = "Re-developed"
 SMALL_SIDE = 360          # the small pictures in a folder's grid
 BIG_SIDE = 1600           # the picture on show
 PICTURES_MOST = 2000      # per folder
+SAMPLES_MOST = 12         # spots of clear film kept for a roll's film base
 SKIP_FOLDERS = {"RAW", "Positive", DEVELOPED_FOLDER, CROPPED_FOLDER, JPEG_FOLDER, "Cropped", "Tests", "Earlier rolls"}
 _SIDE_FILE = re.compile(r"_(IR|negative)\.tiff?$", re.I)
 _TIF = (".tif", ".tiff")
@@ -508,6 +509,7 @@ class LibraryMixin:
         out["film_colour"] = {"mode": mode, "words": filmfix.MODE_WORDS[mode], "applied": bool(fix), "why": why,
                               "own": self._lib_own_colour(folder, path, rel),
                               "on": mode != "frame" and self._lib_roll_on(folder, path, rel),
+                              "source": self._lib_colour_source(folder, path, rel),
                               "has_base": bool((filmfix.read_roll(folder) or {}).get("base")),
                               "scope": "pictures" if (filmfix.read_roll(folder) or {}).get("scope") == "pictures" else "roll",
                               "tone": fix["m"]["tone"] if fix else None}
@@ -1280,6 +1282,21 @@ class LibraryMixin:
             return True
         return (self._lib_marks(folder)["pictures"].get(rel) or {}).get("colour") == "roll"
 
+    def _lib_colour_source(self, folder, path, rel):
+        """In a few words, where this picture's colour comes from: (short, long)."""
+        d = filmfix.read_roll(folder) or {"mode": "frame"}
+        if self._lib_own_colour(folder, path, rel) or d["mode"] == "frame" or not self._lib_roll_on(folder, path, rel):
+            return ["This frame alone", "Colour worked out from this frame alone, as it was scanned. The roll's film correction is not on for it."]
+        if d["mode"] == "base":
+            n = len(d.get("samples") or []) or 1
+            where = f"the roll's film base ({n} sample{'s' if n != 1 else ''} of clear film)"
+            if d.get("balance") == "plain":
+                return ["Roll's film base", f"Colour set from {where}, the same for every picture it is on."]
+            return ["Roll's film base, evened out", f"Colour set from {where}, with the colours evened out over all the roll's frames."]
+        if d["mode"] == "roll":
+            return ["Evened out over the roll", "Colour evened out over all the frames of this roll that were measured when scanned. No film base is used."]
+        return [f"Film profile {d.get('name') or ''}".strip(), "Colour set from a saved film profile."]
+
     def _lib_colour_state(self, folder):
         """For the page: where the folder's film colour comes from, and what can be picked."""
         d = filmfix.read_roll(folder) or {"mode": "frame"}
@@ -1290,6 +1307,9 @@ class LibraryMixin:
                 "numbers": {k: nums[k] for k in ("lo", "hi")} if nums else None, "curve": bool(nums and "curve" in nums),
                 "measured": measured, "least": 3, "base_from": d.get("from") if d.get("base") else None,
                 "has_base": bool(d.get("base")), "scope": "pictures" if d.get("scope") == "pictures" else "roll",
+                "balance": (d.get("balance") if d.get("balance") in filmfix.BALANCES else "roll") if d.get("base") else None,
+                "samples": len(d.get("samples") or []) or (1 if d.get("base") else 0),
+                "sample_pictures": len({q.get("from") for q in d.get("samples") or [] if isinstance(q, dict)}) or (1 if d.get("base") else 0),
                 "profiles": sorted(n for n, p in self.settings["film_profiles"].items() if isinstance(p, dict)),
                 "stamp": hashlib.sha1(repr(st).encode()).hexdigest()[:10],
                 "raw": (folder / "RAW").is_dir()}
@@ -1301,7 +1321,7 @@ class LibraryMixin:
         with self.lock:
             self.version += 1
 
-    def library_film_colour(self, key, mode, name=""):
+    def library_film_colour(self, key, mode, name="", balance=None):
         """Where a folder's film colour comes from, kept in its FilmProfile.json (no picture file is changed)."""
         folder = self._lib_folder(key)
         mode = str(mode or "")
@@ -1324,13 +1344,15 @@ class LibraryMixin:
         elif mode == "base":
             if old.get("mode") != "base" and not old.get("base"):
                 return {"ok": False, "error": "Pick the film base on a picture first: open a picture, press Film base and click on clear film."}
-            d.update({k: old[k] for k in (("lo", "hi") if old.get("mode") == "base" else ()) + ("base", "from", "spot") if k in old})
+            d.update({k: old[k] for k in (("lo", "hi") if old.get("mode") == "base" else ()) + ("base", "from", "spot", "samples") if k in old})
+            d["balance"] = balance if balance in filmfix.BALANCES else old.get("balance") if old.get("balance") in filmfix.BALANCES else "roll"
         try:
             if mode == "frame" and not old:
                 pass   # no file is the same as each frame on its own
             else:
                 if old.get("base") and mode != "base":
-                    d.update({"base": old["base"], "from": old.get("from"), "spot": old.get("spot"),
+                    d.update({"base": old["base"], "from": old.get("from"), "spot": old.get("spot"), "samples": old.get("samples"),
+                              "balance": old.get("balance"),
                               "base_lo": old.get("lo") if old.get("mode") == "base" else old.get("base_lo"),
                               "base_hi": old.get("hi") if old.get("mode") == "base" else old.get("base_hi")})
                 if mode == "base" and not d.get("lo"):
@@ -1343,11 +1365,12 @@ class LibraryMixin:
         self._lib_colour_changed(folder)
         return {"ok": True, "film_colour": self._lib_colour_state(folder)}
 
-    def library_film_base(self, key, rel, x, y, use="roll"):
+    def library_film_base(self, key, rel, x, y, use="roll", fresh=False):
         """Measure the film base (the clear film between or beside the frames) at a spot of a picture's RAW
         file and keep it with the roll. use "roll": the folder's negatives are coloured from it at once;
         "": it is only kept (pictures already coloured from the film base follow it), and library_film_use
-        puts it on a picture or on the whole roll."""
+        puts it on a picture or on the whole roll. Kept spots add up: the film base is the average of the
+        roll's samples ("samples" in FilmProfile.json); fresh starts again with this one."""
         folder, path = self._lib_file(key, rel)
         raw = self._lib_raw_of(folder, path, rel) if not rel.startswith("RAW/") else path
         if raw is None:
@@ -1379,21 +1402,67 @@ class LibraryMixin:
             warn.append("The spot is uneven (an edge or dust?): if the colours look wrong, click a plainer bit of clear film.")
         if frame and any(b > f + 0.15 for b, f in zip(base, frame["lo"])):
             warn.append("Parts of the picture are thinner than that spot, so it may not be clear film.")
+        old = {k: v for k, v in (filmfix.read_roll(folder) or {"mode": "frame"}).items() if k not in ("about", "changed")}
+        # several spots, on one frame or on several, make one film base: their average. A spot clicked on
+        # a frame again (close to an earlier one) takes that one's place.
+        samples = [] if fresh or use == "roll" else [dict(q) for q in old.get("samples") or [] if isinstance(q, dict) and len(q.get("base") or ()) == 3]
+        if not samples and old.get("base") and old.get("spot") and not (fresh or use == "roll"):
+            samples = [{"from": old.get("from"), "spot": old["spot"], "base": old["base"]}]   # a roll picked before samples were kept
+        samples = [q for q in samples if not (q.get("from") == rel and abs(q["spot"][0] - x) < 0.03 and abs(q["spot"][1] - y) < 0.03)]
+        if samples:
+            mean = [float(np.mean([q["base"][c] for q in samples])) for c in range(3)]
+            if max(abs(b - m) for b, m in zip(base, mean)) > 0.06:
+                warn.append("This spot is not the same colour as your other samples, so one of them may not be clear film. "
+                            "Start again if the colours look wrong.")
+        samples.append({"from": rel, "spot": [round(x, 4), round(y, 4)], "base": [round(v, 4) for v in base]})
+        samples = samples[-SAMPLES_MOST:]
+        base = [float(np.mean([q["base"][c] for q in samples])) for c in range(3)]
         d = {"mode": "base", "lo": [round(v, 4) for v in base], "hi": [round(float(v), 4) for v in hi],
-             "base": [round(v, 4) for v in base], "from": rel, "spot": [round(x, 4), round(y, 4)]}
-        if use != "roll":
-            old = {k: v for k, v in (filmfix.read_roll(folder) or {"mode": "frame"}).items() if k not in ("about", "changed")}
-            if old["mode"] == "base":
-                d = {**old, **d}   # the pictures that use the film base follow the new spot
-            else:
-                d = {**old, "base": d["base"], "from": d["from"], "spot": d["spot"], "base_lo": d["lo"], "base_hi": d["hi"]}
+             "base": [round(v, 4) for v in base], "from": rel, "spot": [round(x, 4), round(y, 4)], "samples": samples}
+        if use == "roll":
+            if old.get("balance") in filmfix.BALANCES:
+                d["balance"] = old["balance"]
+        elif old["mode"] == "base":
+            d = {**old, **d}   # the pictures that use the film base follow the new spot
+        else:
+            d = {**old, "base": d["base"], "from": d["from"], "spot": d["spot"], "samples": samples, "base_lo": d["lo"], "base_hi": d["hi"]}
+            if not old.get("base"):
+                d["balance"] = "plain"   # a film base picked for the first time: used alone, until asked otherwise
         try:
             filmfix.write_roll(folder, d)
         except OSError as e:
             return {"ok": False, "error": f"Could not save the film colour ({e.strerror or e})."}
         self.say(f"library: film base of {folder.name} picked on {path.name}")
         self._lib_colour_changed(folder)
-        return {"ok": True, "warn": " ".join(warn), "base": d["base"], "film_colour": self._lib_colour_state(folder)}
+        return {"ok": True, "warn": " ".join(warn), "base": d["base"], "samples": len(samples),
+                "film_colour": self._lib_colour_state(folder)}
+
+    def library_film_spots(self, key, rel):
+        """For the Film base picker on one picture: where its frame as scanned seems to show clear film
+        (suggestions only, for the person to click or ignore), and the samples already kept from it."""
+        folder, path = self._lib_file(key, rel)
+        raw = self._lib_raw_of(folder, path, rel) if not rel.startswith("RAW/") else path
+        d = filmfix.read_roll(folder) or {}
+        mine = [q["spot"] for q in d.get("samples") or [] if isinstance(q, dict) and q.get("from") == rel and len(q.get("spot") or ()) == 2]
+        out = {"ok": True, "suggested": [], "samples": mine, "count": len(d.get("samples") or [])}
+        if raw is None:
+            return out
+        note = read_tiff_info(raw).get("coolscan") or {}
+        exposures = self._lib_exposures(folder, raw.name.rsplit(".", 1)[0], note)
+        if not exposures or note.get("film") not in (None, "negative"):
+            return out
+        planes, _ = read_small(raw, 1600)
+        # only a patch that is surely clear film is suggested: at the frame's rim, big enough to be the gap
+        # between frames or the film's edge (a frame scanned tight to its picture has none: then the
+        # thinnest thing in it is a deep shadow), and the colour of the roll's samples so far
+        kept = [q["base"] for q in d.get("samples") or [] if isinstance(q, dict) and len(q.get("base") or ()) == 3]
+        mean = [float(np.mean([b[c] for b in kept])) for c in range(3)] if kept else None
+        for q in filmfix.clear_film(planes[:3], exposures, most=4):
+            if not q["rim"] or q["size"] < 0.004 or (mean and max(abs(a - b) for a, b in zip(q["base"], mean)) > 0.06):
+                continue
+            out["suggested"].append({"x": q["x"], "y": q["y"]})
+        out["suggested"] = out["suggested"][:2]
+        return out
 
     def library_film_use(self, key, use, files=None, base=False):
         """Put the roll's film colour on pictures: use "roll" = every picture of the folder, "pictures" =
@@ -1415,7 +1484,7 @@ class LibraryMixin:
                 if not lo or not hi:
                     return {"ok": False, "error": "Pick the film base again: open a picture, press Film base and click on clear film."}
                 d = {"mode": "base", "lo": lo, "hi": hi, "base": d["base"], "from": d.get("from"), "spot": d.get("spot"),
-                     "scope": "pictures"}
+                     "samples": d.get("samples"), "balance": d.get("balance"), "scope": "pictures"}
                 fresh = True
         try:
             with self.lib_lock:

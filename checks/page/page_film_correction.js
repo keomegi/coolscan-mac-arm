@@ -73,8 +73,16 @@ for n in range(1, 5):
   await msg('whole frame as scanned');
   await p.waitForFunction(() => { const i = document.getElementById('big'); return i.complete && i.naturalWidth > 0 && /negative/.test(i.src); }, null, { timeout: 20000 });
   const box = await p.$eval('#big', e => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+  await p.waitForSelector('#imgwrap .bspot.sug', { timeout: 20000 });
+  check('a dashed circle suggests where clear film is, at the frame edge', await p.$eval('#imgwrap .bspot.sug', e => { const x = parseFloat(e.style.left); return x < 8 || x > 92; }));
+  check('the suggestion is not used by itself', !(await p.isVisible('#baseask')) && !(await p.$('#imgwrap .bspot:not(.sug)')));
   await p.mouse.click(box.x + box.w * 0.03, box.y + box.h * 0.5);
   await p.waitForSelector('#baseask:not([hidden])', { timeout: 20000 });
+  check('the click leaves a sample mark and the frame as scanned stays for more', await p.$$eval('#imgwrap .bspot:not(.sug)', e => e.length) === 1 && /negative/.test(await p.$eval('#big', e => e.src)));
+  check('it says 1 sample', /1 sample/.test(await p.textContent('#basecount')), await p.textContent('#basecount'));
+  await p.mouse.click(box.x + box.w * 0.03, box.y + box.h * 0.2);
+  await p.waitForFunction(() => /average of 2 samples from 1 picture/.test(document.getElementById('basecount').textContent), null, { timeout: 20000 });
+  check('a second click: the average of 2 samples', await p.$$eval('#imgwrap .bspot:not(.sug)', e => e.length) === 2);
   check('after the click it asks: this picture or the whole roll', await p.isVisible('#b-baseone') && await p.isVisible('#b-baseall') && await p.isVisible('#b-basenone'));
   check('nothing is put on before choosing', !(await p.$eval('#b-own', e => e.getAttribute('aria-pressed') === 'true')));
   await p.screenshot({ path: path.join(shotDir, 'film-base-ask.png') });
@@ -83,6 +91,8 @@ for n in range(1, 5):
   check('the question is gone', !(await p.isVisible('#baseask')));
   await p.waitForFunction(() => document.getElementById('b-own').getAttribute('aria-pressed') === 'true', null, { timeout: 15000 });
   check('Show original is offered', await p.isVisible('#b-orig'));
+  check('a note beside the picture says its colour is from the roll\'s film base', /Colour: roll's film base/.test(await p.textContent('#fctag')) && await p.isVisible('#fctag'), await p.textContent('#fctag'));
+  check('the marks are gone with the frame as scanned', !(await p.$('#imgwrap .bspot')));
   await p.click('#b-close');
   check('one small picture carries the film mark', await marks() === 1, await marks());
   check('the mark says film corrected', /film corrected/.test(await p.textContent('#grid .pic .fm')));
@@ -91,7 +101,7 @@ for n in range(1, 5):
   // the whole roll, from the roll row
   await p.click('#b-fcolall');
   await p.waitForFunction(() => document.querySelectorAll('#grid .pic .fm').length === 4, null, { timeout: 20000 });
-  check('whole roll: the row says so', /whole roll \(4 pictures\)/.test(await p.textContent('#fcolmsg')) && await p.inputValue('#fcol') === 'base' && !(await p.isVisible('#b-fcolall')), await p.textContent('#fcolmsg'));
+  check('whole roll: the row says so', /whole roll \(4 pictures\)/.test(await p.textContent('#fcolmsg')) && await p.inputValue('#fcol') === 'base:plain' && !(await p.isVisible('#b-fcolall')), await p.textContent('#fcolmsg'));
   await p.screenshot({ path: path.join(shotDir, 'film-whole-roll.png') });
   // off for one picture with the switch
   await p.click('#grid .pic >> nth=1');
@@ -99,6 +109,8 @@ for n in range(1, 5):
   await p.waitForFunction(() => document.getElementById('b-own').getAttribute('aria-pressed') === 'true' && !document.getElementById('b-own').hidden, null, { timeout: 15000 });
   await p.click('#b-own');
   await msg('off for this picture');
+  await p.waitForFunction(() => /Colour: this frame alone/.test(document.getElementById('fctag').textContent), null, { timeout: 15000 });
+  check('switched off: the note says this frame alone', true);
   await p.click('#b-own');
   await msg('on for this picture');
   await p.click('#b-own');
@@ -113,12 +125,14 @@ for n in range(1, 5):
   await p.waitForFunction(() => { const i = document.getElementById('big'); return i.complete && i.naturalWidth > 0 && /negative/.test(i.src); }, null, { timeout: 20000 });
   const box2 = await p.$eval('#big', e => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
   await p.mouse.click(box2.x + box2.w * 0.5, box2.y + box2.h * 0.5);
-  await msg('not clear film|uneven|thinner');
+  await msg('not clear film|uneven|thinner|same colour');
   check('a click on the picture itself is explained', true);
-  if (!(await p.isVisible('#baseask'))) {
-    await p.mouse.click(box2.x + box2.w * 0.97, box2.y + box2.h * 0.4);
-    await p.waitForSelector('#baseask:not([hidden])', { timeout: 20000 });
-  }
+  check('the samples so far are counted while picking on another picture', /2 samples|3 samples/.test(await p.textContent('#basecount')), await p.textContent('#basecount'));
+  await p.click('#b-basefresh');
+  await msg('starts a new film base');
+  await p.mouse.click(box2.x + box2.w * 0.97, box2.y + box2.h * 0.4);
+  await p.waitForFunction(() => /1 sample/.test(document.getElementById('basecount').textContent) && !document.getElementById('baseask').hidden, null, { timeout: 20000 });
+  check('Start again: one sample', true);
   await p.click('#b-baseall');
   await msg('on for the whole roll');
   await p.click('#b-close');
@@ -131,6 +145,14 @@ for n in range(1, 5):
   await p.click('#a-rollcol');
   await p.waitForFunction(() => document.querySelectorAll('#grid .pic .fm').length === 4, null, { timeout: 20000 });
   check('ticked pictures: Off then On', true);
+  // the two ways to use the film base, in the list
+  const opts = await p.$$eval('#fcol option', o => o.map(x => x.value));
+  check('the list offers the base alone and evened out', opts.includes('base:plain') && opts.includes('base:roll'), opts);
+  await p.selectOption('#fcol', 'base:roll');
+  await p.waitForFunction(() => document.getElementById('fcol').value === 'base:roll' && /whole roll/.test(document.getElementById('fcolmsg').textContent), null, { timeout: 20000 });
+  await p.selectOption('#fcol', 'base:plain');
+  await p.waitForFunction(() => document.getElementById('fcol').value === 'base:plain' && /whole roll/.test(document.getElementById('fcolmsg').textContent), null, { timeout: 20000 });
+  check('switching between them keeps the whole roll on', await marks() === 4, await marks());
   // off for the whole roll
   await p.selectOption('#fcol', 'frame');
   await p.waitForFunction(() => document.querySelectorAll('#grid .pic .fm').length === 0, null, { timeout: 20000 });
