@@ -442,6 +442,37 @@ want = [m + 3 - np.log10(60000 / 65535) for m in MASK]
 check("...and what it finds there is the film base", found and max(abs(b - w) for b, w in zip(found[0]["base"], want)) < 0.02, str(found[:1]))
 flat = [np.full((200, 300), 0.999, np.float32)] * 3
 check("a frame with no film (burnt out) gives no suggestion", filmfix.clear_film(flat, EXP) == [])
+
+print("N the suggestion's two answers; one sample taken away")
+roll_n = roll
+was = filmfix.read_roll(roll_n)
+n0 = len(was["samples"])
+res = app.library_film_base(key, rel, 0.03, 0.80, use="")
+check("one more sample", res.get("ok") and res["samples"] == n0 + 1, str(res))
+res = app.library_film_unsample(key, rel, 0.031, 0.801)
+now = filmfix.read_roll(roll_n)
+mean = [round(float(np.mean([q["base"][c] for q in now["samples"]])), 4) for c in range(3)]
+check("...taken away again: the average of the ones left", res.get("ok") and res["samples"] == n0 and len(now["samples"]) == n0
+      and max(abs(a - b) for a, b in zip(now["base"], mean)) < 2e-4 and now.get("balance") == was.get("balance") and now["mode"] == was["mode"], str(res))
+check("no sample there: said so", not app.library_film_unsample(key, rel, 0.6, 0.6).get("ok"))
+app.library_film_base(key, rel, 0.03, 0.5, use="", fresh=True)
+check("the roll's only sample stays", not app.library_film_unsample(key, rel, 0.03, 0.5).get("ok") and len(filmfix.read_roll(roll_n)["samples"]) == 1)
+sp = app.library_film_spots(key, rel)
+check("no suggestion beside a sample already taken on the picture", all(abs(q["y"] - 0.5) >= 0.08 or abs(q["x"] - 0.03) >= 0.08 for q in sp["suggested"]), str(sp))
+app.library_film_base(key, rel, 0.03, 0.05, use="", fresh=True)
+sp = app.library_film_spots(key, rel)
+if sp["suggested"]:
+    q = sp["suggested"][0]
+    check("not film: noted with the roll", app.library_film_not(key, rel, q["x"], q["y"]).get("ok")
+          and json.loads((roll_n / "ClearFilm.json").read_text())["not_film"][-1]["from"] == rel)
+    sp2 = app.library_film_spots(key, rel)
+    check("...and not suggested there again", all(abs(z["x"] - q["x"]) >= 0.08 or abs(z["y"] - q["y"]) >= 0.08 for z in sp2["suggested"]), str(sp2))
+    res = app.library_film_base(key, rel, q["x"], q["y"], use="", suggested=True)
+    notes = json.loads((roll_n / "ClearFilm.json").read_text())
+    check("use: a sample, and the answer is noted (the latest answer for a spot counts)", res.get("ok") and notes["used"][-1]["from"] == rel
+          and not any(abs(z["spot"][0] - q["x"]) < 0.08 and abs(z["spot"][1] - q["y"]) < 0.08 for z in notes["not_film"]), str(notes))
+else:
+    check("a suggestion to answer", False, str(sp))
 check("no picture file was changed", pos_file.read_bytes() == before)
 
 print()

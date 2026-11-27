@@ -76,13 +76,33 @@ for n in range(1, 5):
   await p.waitForSelector('#imgwrap .bspot.sug', { timeout: 20000 });
   check('a dashed circle suggests where clear film is, at the frame edge', await p.$eval('#imgwrap .bspot.sug', e => { const x = parseFloat(e.style.left); return x < 8 || x > 92; }));
   check('the suggestion is not used by itself', !(await p.isVisible('#baseask')) && !(await p.$('#imgwrap .bspot:not(.sug)')));
-  await p.mouse.click(box.x + box.w * 0.03, box.y + box.h * 0.5);
+  check('the suggestion asks and has its two answers', await p.$eval('#imgwrap .bspot.sug .bsug', e => /Clear film\?/.test(e.textContent) && [...e.querySelectorAll('button')].map(b => b.textContent).join('|') === 'Use|Not film'));
+  const sugs = await p.$$eval('#imgwrap .bspot.sug', e => e.length);
+  await p.click('#imgwrap .bspot.sug .bsug button:not(.no)');
   await p.waitForSelector('#baseask:not([hidden])', { timeout: 20000 });
+  check('Use takes the sample and the suggestion is gone', await p.$$eval('#imgwrap .bspot.sug', e => e.length) === sugs - 1);
   check('the click leaves a sample mark and the frame as scanned stays for more', await p.$$eval('#imgwrap .bspot:not(.sug)', e => e.length) === 1 && /negative/.test(await p.$eval('#big', e => e.src)));
   check('it says 1 sample', /1 sample/.test(await p.textContent('#basecount')), await p.textContent('#basecount'));
   await p.mouse.click(box.x + box.w * 0.03, box.y + box.h * 0.2);
   await p.waitForFunction(() => /average of 2 samples from 1 picture/.test(document.getElementById('basecount').textContent), null, { timeout: 20000 });
   check('a second click: the average of 2 samples', await p.$$eval('#imgwrap .bspot:not(.sug)', e => e.length) === 2);
+  await p.mouse.click(box.x + box.w * 0.03, box.y + box.h * 0.8);
+  await p.waitForFunction(() => /average of 3 samples/.test(document.getElementById('basecount').textContent), null, { timeout: 20000 });
+  await p.click('#imgwrap .bspot:not(.sug):last-of-type .bx');
+  await p.waitForFunction(() => /average of 2 samples from 1 picture/.test(document.getElementById('basecount').textContent), null, { timeout: 20000 });
+  check('the red x takes one sample away', await p.$$eval('#imgwrap .bspot:not(.sug)', e => e.length) === 2);
+  if (await p.$('#imgwrap .bspot.sug')) {
+    const n = await p.$$eval('#imgwrap .bspot.sug', e => e.length);
+    await p.click('#imgwrap .bspot.sug .bsug button.no');
+    await msg('not suggested there again');
+    check('Not film takes the suggestion away', await p.$$eval('#imgwrap .bspot.sug', e => e.length) === n - 1);
+  }
+  await p.click('#b-next');
+  await p.waitForFunction(() => { const i = document.getElementById('big'); return document.getElementById('b-base').getAttribute('aria-pressed') === 'true' && /negative/.test(i.src) && /_002_|002/.test(document.getElementById('vtitle').textContent); }, null, { timeout: 20000 }).catch(() => {});
+  check('Film base stays on at the next picture', await p.$eval('#b-base', e => e.getAttribute('aria-pressed')) === 'true' && /negative/.test(await p.$eval('#big', e => e.src)) && await p.isVisible('#baseask'));
+  await p.click('#b-prev');
+  await p.waitForFunction(() => document.querySelectorAll('#imgwrap .bspot:not(.sug)').length === 2, null, { timeout: 20000 });
+  check('back on the first picture its samples are marked again', /negative/.test(await p.$eval('#big', e => e.src)));
   check('after the click it asks: this picture or the whole roll', await p.isVisible('#b-baseone') && await p.isVisible('#b-baseall') && await p.isVisible('#b-basenone'));
   check('nothing is put on before choosing', !(await p.$eval('#b-own', e => e.getAttribute('aria-pressed') === 'true')));
   await p.screenshot({ path: path.join(shotDir, 'film-base-ask.png') });
@@ -90,6 +110,13 @@ for n in range(1, 5):
   await msg('on for this picture only');
   check('the question is gone', !(await p.isVisible('#baseask')));
   await p.waitForFunction(() => document.getElementById('b-own').getAttribute('aria-pressed') === 'true', null, { timeout: 15000 });
+  await p.waitForFunction(() => [...document.getElementById('cmpwith').options].some(x => x.textContent === 'Without film correction'), null, { timeout: 15000 });
+  await p.click('#b-compare');
+  await p.waitForFunction(() => { const i = document.getElementById('big2'); return /view=nofilm/.test(i.src) && i.complete && i.naturalWidth > 0; }, null, { timeout: 20000 });
+  check('Compare shows the picture without film correction beside it', await p.isVisible('#imgwrap2') && /Without film correction/.test(await p.textContent('#cap2'))
+    && await p.evaluate(() => { const a = document.getElementById('big'), b = document.getElementById('big2'); return a.naturalWidth === b.naturalWidth && a.src !== b.src; }));
+  await p.screenshot({ path: path.join(shotDir, 'film-compare.png') });
+  await p.click('#b-compare');
   check('Show original is offered', await p.isVisible('#b-orig'));
   check('a note beside the picture says its colour is from the roll\'s film base', /Colour: roll's film base/.test(await p.textContent('#fctag')) && await p.isVisible('#fctag'), await p.textContent('#fctag'));
   check('the marks are gone with the frame as scanned', !(await p.$('#imgwrap .bspot')));

@@ -586,6 +586,7 @@ const bigURL = (p, file, view) => '/library/big.png?' + q({key: p.key, file, v: 
 async function show(i, other) {
   if (i < 0 || i >= items.length) return;
   if (i !== at || (other || null) !== alt) { viewOrig = false; hideBaseAsk(); }
+  const keepBase = picking && !$('viewer').hidden;   // Film base stays on from picture to picture, until it is switched off
   at = i; alt = other || null;
   stopBase();
   stopCrop();
@@ -606,7 +607,7 @@ async function show(i, other) {
   drawOrig();
   drawStrip();
   fitStage();
-  fillCompare(p);
+  fillCompare(p, filmOnFor === p.key + '/' + file);   // until its facts are in: as it was when last shown
   remember();
   const r = await getJSON('/api/library/info?' + q({key: p.key, file}));
   if (items[at] !== p || current() !== file) return;
@@ -621,9 +622,15 @@ async function show(i, other) {
   tag.hidden = $('b-own').hidden || !src;
   if (src) { tag.textContent = 'Colour: ' + src[0].charAt(0).toLowerCase() + src[0].slice(1); tag.title = src[1]; tag.className = fc0.on ? 'on' : ''; }
   $('b-crop').hidden = $('b-turnl').hidden = $('b-turnr').hidden = isRaw;  // a RAW file is cropped on the Re-develop page
+  filmOnFor = fc0 && fc0.on && !$('b-own').hidden ? p.key + '/' + file : '';
+  fillCompare(p, !!filmOnFor);   // with film correction on: Compare can show it without
   drawOrig();
   drawInfo(r);
   turnGuess(p, file);
+  if (keepBase) {
+    if (!$('b-base').hidden) startBase();
+    else say('cropmsg', 'Film base is off here: this picture has no frame as scanned (RAW file) to pick on.', 'warn');
+  }
   // the next picture is made ready while this one is looked at
   if (i + 1 < items.length) { const n = new Image(); n.src = bigURL(items[i + 1], items[i + 1].file); }
 }
@@ -859,12 +866,15 @@ function versionsOf(p, raw) {
 }
 
 // ---------------------------------------------------------------- compare with another version, side by side
-function fillCompare(p) {
+let filmOnFor = '', cmpPick = '';   // the picture on show has film correction on; what was last chosen in the Compare list
+const NOFILM = '@nofilm';   // in the Compare list: the same picture without film correction
+function fillCompare(p, filmOn) {
   const vs = versionsOf(p).filter(([f]) => f !== current());
-  const sel = $('cmpwith'), keep = sel.value;
+  if (filmOn) vs.unshift([NOFILM, 'Without film correction']);
+  const sel = $('cmpwith');
   sel.textContent = '';
   for (const [f, words] of vs) { const o = el('option', null, words); o.value = f; sel.appendChild(o); }
-  if (vs.some(([f]) => f === keep)) sel.value = keep;
+  if (vs.some(([f]) => f === cmpPick)) sel.value = cmpPick;
   $('b-compare').hidden = !vs.length;
   if (!vs.length) setCompare(false); else if (comparing) drawCompare();
 }
@@ -875,9 +885,13 @@ function setCompare(on) {
   $('stage').classList.toggle('two', on);
   if (on) { stopCrop(); drawCompare(); }
 }
-function drawCompare() { const f = $('cmpwith').value; if (f) { $('big2').src = bigURL(items[at], f); $('cap2').textContent = f; } }
+function drawCompare() {
+  const f = $('cmpwith').value;
+  if (f === NOFILM) { $('big2').src = bigURL(items[at], current(), 'nofilm'); $('cap2').textContent = 'Without film correction (as saved)'; }
+  else if (f) { $('big2').src = bigURL(items[at], f); $('cap2').textContent = f; }
+}
 $('b-compare').onclick = () => setCompare(!comparing);
-$('cmpwith').onchange = drawCompare;
+$('cmpwith').onchange = () => { cmpPick = $('cmpwith').value; drawCompare(); };
 
 // ---------------------------------------------------------------- new files from the picture on show: turned, JPEG; Finder, Lightroom
 async function turn(k) {
@@ -1209,7 +1223,35 @@ function clearSpots() { for (const e of [...$('imgwrap').querySelectorAll('.bspo
 function addSpot(x, y, suggested) {
   const e = el('i', 'bspot' + (suggested ? ' sug' + (x > 0.7 ? ' left' : '') : ''));
   e.style.left = (x * 100) + '%'; e.style.top = (y * 100) + '%';
-  e.title = suggested ? 'The app thinks this is clear film. Click it to take a sample here, or click somewhere else.' : 'A sample you took';
+  if (suggested) {   // a question needs its two answers
+    const box = el('span', 'bsug'), yes = el('button'), no = el('button', 'no');
+    box.appendChild(document.createTextNode('Clear film?'));
+    yes.type = no.type = 'button'; yes.textContent = 'Use'; no.textContent = 'Not film';
+    yes.title = 'Yes, this is clear film: take a sample here'; no.title = 'No: take this suggestion away. It is not made here again.';
+    yes.onclick = ev => { ev.stopPropagation(); takeSample(x, y, e); };
+    no.onclick = async ev => {
+      ev.stopPropagation();
+      const p = items[at], file = current();
+      e.remove();
+      const r = await post('/api/library/film_not', {key: p.key, file, x, y});
+      say('cropmsg', r.ok ? 'Noted: not clear film. It is not suggested there again. Click on clear film yourself, or press Film base again to stop.' : (r.error || 'That did not work.'), r.ok ? '' : 'warn');
+    };
+    box.append(yes, no); e.appendChild(box);
+  } else {
+    const bx = el('button', 'bx'); bx.type = 'button'; bx.textContent = '×'; bx.title = 'Take this sample away';
+    bx.onclick = async ev => {
+      ev.stopPropagation();
+      const p = items[at], file = current();
+      const r = await post('/api/library/film_unsample', {key: p.key, file, x, y});
+      if (!r.ok) { say('cropmsg', r.error || 'That did not work.', 'warn'); return; }
+      e.remove(); stamp++;
+      await refresh();
+      if (roll && !roll.search) drawFilmColour(roll.film_colour);
+      drawBaseCount(r.film_colour);
+      say('cropmsg', 'Sample taken away. The film base is now ' + (r.samples === 1 ? 'the 1 sample left.' : 'the average of the ' + r.samples + ' left.'), 'ok');
+    };
+    e.appendChild(bx);
+  }
   $('imgwrap').appendChild(e);
 }
 function drawBaseCount(fc) {
@@ -1245,7 +1287,7 @@ async function startBase() {
   if (!baseFresh) for (const sp of r.samples || []) addSpot(sp[0], sp[1], false);
   for (const sp of r.suggested || []) addSpot(sp.x, sp.y, true);
   if ((r.suggested || []).length) say('cropmsg', 'This is the whole frame as scanned. The dashed blue circle is where the app thinks clear film is: '
-    + 'click it if it is right, or click any other clear film (between two frames or along the film edge, not the holder). Nothing is used until you click.');
+    + 'press Use if it is right or Not film if it is wrong, or click any other clear film yourself (between two frames or along the film edge, not the holder). Nothing is used until you say so. × on a green circle takes that sample away.');
 }
 $('b-base').onclick = () => {
   const p = items[at];
@@ -1259,15 +1301,12 @@ $('b-basefresh').onclick = () => {
   if (picking) { for (const e of [...$('imgwrap').querySelectorAll('.bspot:not(.sug)')]) e.remove(); say('cropmsg', 'Click on clear film: this starts a new film base for the roll. The samples kept so far stay until you click.'); }
   else startBase();
 };
-$('big').addEventListener('click', async ev => {
-  if (!picking) return;
-  const b = $('big').getBoundingClientRect();
-  const x = (ev.clientX - b.left) / b.width, y = (ev.clientY - b.top) / b.height;
-  if (x < 0 || x > 1 || y < 0 || y > 1) return;
+async function takeSample(x, y, from) {   // from: the suggestion that was answered Use
   say('cropmsg', 'Measuring the film base…');
   const p = items[at], file = current();
-  const r = await post('/api/library/film_base', {key: p.key, file, x, y, use: '', fresh: baseFresh});
+  const r = await post('/api/library/film_base', {key: p.key, file, x, y, use: '', fresh: baseFresh, suggested: !!from});
   if (!r.ok) { say('cropmsg', r.error || 'That did not work.', 'warn'); return; }
+  if (from) from.remove();
   if (baseFresh) { baseFresh = false; for (const e of [...$('imgwrap').querySelectorAll('.bspot:not(.sug)')]) e.remove(); }
   stamp++;
   await refresh();
@@ -1277,6 +1316,13 @@ $('big').addEventListener('click', async ev => {
   drawBaseCount(r.film_colour);
   $('baseask').hidden = false;
   say('cropmsg', 'Sample taken and kept with this roll.' + (r.warn ? ' ' + r.warn : ''), r.warn ? 'warn' : 'ok');
+}
+$('big').addEventListener('click', ev => {
+  if (!picking) return;
+  const b = $('big').getBoundingClientRect();
+  const x = (ev.clientX - b.left) / b.width, y = (ev.clientY - b.top) / b.height;
+  if (x < 0 || x > 1 || y < 0 || y > 1) return;
+  takeSample(x, y, null);
 });
 
 // ---------------------------------------------------------------- keys

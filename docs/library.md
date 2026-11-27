@@ -73,12 +73,16 @@ Code: `coolscan_app/exporting.py`, `web/export.js`; checks `checks/scripts/expor
    scanned, as a negative.
 2. Click on clear film: the strip between two pictures or along the film edge, the lightest orange
    or yellow part. Not the black holder and not the picture. A dashed blue circle ("clear film?")
-   marks where the app thinks clear film is; click it if it is right, or click anywhere else.
-   Nothing is used until you click.
+   marks where the app thinks clear film is, with two answers: **Use** takes a sample there,
+   **Not film** takes the circle away and it is not suggested there again. Or click anywhere else
+   yourself. Nothing is used until you say so.
 3. For a whole roll take a few samples: two or three clicks, then another picture or two the same
    way. The film base is the average of all the roll's samples (green circles; up to 12, kept as
    `"samples"` in `FilmProfile.json`). A sample that is another colour than the rest gets a warning.
-   **Start again** forgets them.
+   Film base stays on from picture to picture (arrows, the strip of pictures) until it is pressed
+   again or Esc.
+   The red × on a green circle takes that one sample away (the roll's last one stays: use Start
+   again for that); **Start again** forgets them all.
 4. Choose **This picture** to try it on that picture only, or **Whole roll** to put it on every
    picture of the roll. **Not now** keeps the film base with the roll without using it.
 
@@ -98,6 +102,10 @@ Code: `coolscan_app/exporting.py`, `web/export.js`; checks `checks/scripts/expor
   With the base alone its whites measure neutral on four frames (1, 4, 12, 16); snow at night
   still leans pink.
 
+**With and without, side by side.** On a picture that has film correction on, **Compare** (top
+right, key V) lists **Without film correction** first: the same picture, cropped and turned the
+same way, as it was saved (view `nofilm`).
+
 **Where a picture's colour comes from** is written beside the open picture, next to the Film
 correction button: "Colour: roll's film base", "roll's film base, evened out", "evened out over the
 roll" or "this frame alone" (correction off for it, or none on the roll).
@@ -108,7 +116,11 @@ touching blocks make a patch, patches at the frame's rim come first, then the bi
 fixed rule, not something learned from your picks, and it only ever suggests. A circle is shown
 only for a patch at the rim that is big enough to be a gap or the film's edge and, once the roll has
 samples, about their colour. A frame scanned tight to its picture has no clear film in it, and gets
-no circle (tried on Rolls 009, 011, 012, 013, 015 and 016 on 2026-11-27).
+no circle (tried on Rolls 009, 011, 012, 013, 015 and 016 on 2026-11-27). No circle is shown
+within 0.08 of the frame of a sample already taken on that picture, or of a spot answered **Not
+film**. The answers are kept in the roll's `ClearFilm.json` (`not_film` and `used`, each with the
+picture, the spot and the film density measured there), so the finder can be taught from them
+later; nothing learns from them yet.
 
 Pictures with the correction on show **🎞 film corrected** under them. **Film correction** beside an
 open picture switches it off or on for that picture; for several at once tick them and use

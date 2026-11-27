@@ -52,7 +52,7 @@ main.lib{flex:1;min-height:0;display:grid;grid-template-columns:280px minmax(0,1
 .pic .ed,.pic .fm{color:var(--acc);margin-left:6px}
 #baseask{margin:0 0 10px;font-size:12px}
 #baseask .btnrow{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
-#b-own[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
+#b-own[aria-pressed=true]{border-color:var(--acc);color:#fff}
 #imgwrap{position:relative;line-height:0;user-select:none;max-width:100%;max-height:100%}
 :root{--vstage:#c4c4c9;--edge:#1e78ff;--cropc:#22c55e}
 @media (prefers-color-scheme:dark){:root{--vstage:#5b5b60}}
@@ -128,8 +128,11 @@ table.clr th:first-child,table.clr td:first-child{padding-left:0}
 #basemark{position:absolute;width:22px;height:22px;margin:-12px 0 0 -12px;border:2px solid #2f9e44;border-radius:50%;pointer-events:none}
 .bspot{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;border:2px solid #2f9e44;border-radius:50%;pointer-events:none;box-shadow:0 0 0 1px #fff}
 .bspot.sug{border-style:dashed;border-color:#1e78ff}
-.bspot.sug::after{content:"clear film?";position:absolute;left:30px;top:3px;font-size:11px;line-height:1.3;white-space:nowrap;color:#fff;background:#1e78ff;border-radius:3px;padding:1px 5px}
-.bspot.sug.left::after{left:auto;right:30px}
+.bspot .bx{position:absolute;right:-9px;top:-9px;width:16px;height:16px;padding:0;border:1px solid #fff;border-radius:50%;background:#c92a2a;color:#fff;font-size:11px;line-height:13px;text-align:center;cursor:pointer;pointer-events:auto}
+.bsug{position:absolute;left:30px;top:-4px;display:flex;gap:4px;align-items:center;white-space:nowrap;font-style:normal;font-size:11px;line-height:1.3;color:#fff;background:#1e78ff;border-radius:4px;padding:3px 5px;pointer-events:auto;z-index:3}
+.bspot.left .bsug{left:auto;right:30px}
+.bsug button{font-size:11px;line-height:1.2;padding:1px 6px;border:1px solid #fff;border-radius:3px;background:#fff;color:#1e78ff;cursor:pointer}
+.bsug button.no{background:transparent;color:#fff}
 #fctag{font-size:12px;color:var(--ink2);white-space:nowrap}
 #fctag.on{color:var(--acc)}
 .ok{color:var(--ok)}
@@ -187,7 +190,7 @@ table.clr th:first-child,table.clr td:first-child{padding-left:0}
 #stage.two #big,#stage.two #big2{max-width:100%;max-height:calc(100vh - 180px)}
 #imgwrap2{line-height:1.3;color:#ccc;font-size:12px;text-align:center}
 #imgwrap .cap2,#imgwrap2 .cap2{display:none}
-#stage.two .cap2{display:block;color:#ccc;font-size:12px;line-height:1.4;margin-top:4px}
+#stage.two .cap2{display:block;color:var(--ink2);font-size:12px;line-height:1.4;margin-top:4px}
 #vbar .more{display:flex;flex-wrap:wrap;gap:6px}
 @media (max-width:820px){main.lib{grid-template-columns:1fr}#rolls{max-height:34vh;border-right:0;border-bottom:1px solid var(--line)}
   #viewer{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr) auto 40vh}#info{grid-row:4;grid-column:1;border-left:0;border-top:1px solid var(--line)}#strip{grid-row:3}}
@@ -246,8 +249,8 @@ table.clr th:first-child,table.clr td:first-child{padding-left:0}
 <details class="hint" id="fcolhelp" hidden style="margin:-10px 0 14px"><summary>How to use film correction</summary>
 <p style="margin:6px 0">Film correction sets the colours of colour negatives from the film itself, which helps most with films whose colours come out wrong (Orwocolor, old or faded film). It needs the RAW file that Archive mode keeps.</p>
 <ol style="margin:6px 0 6px 20px;padding:0"><li>Open a picture and press <b>Film base</b>. The frame is shown as it was scanned, as a negative.</li>
-<li>Click on clear film: the strip between two pictures or along the film edge, the lightest orange or yellow part. Not the black holder and not the picture. A dashed blue circle marks where the app thinks clear film is: click it if it is right, or click somewhere else. Nothing is used until you click.</li>
-<li>For a whole roll take a few samples: click two or three spots, then open another picture or two and do the same. The film base is the average of all your samples (green circles). <b>Start again</b> forgets them.</li>
+<li>Click on clear film: the strip between two pictures or along the film edge, the lightest orange or yellow part. Not the black holder and not the picture. A dashed blue circle marks where the app thinks clear film is: press <b>Use</b> if it is right, <b>Not film</b> if it is wrong (it is then not suggested there again), or click somewhere else yourself. Nothing is used until you say so.</li>
+<li>For a whole roll take a few samples: click two or three spots, then open another picture or two and do the same. The film base is the average of all your samples (green circles). To see what film correction does, press <b>Compare</b> (top right) on a corrected picture: it shows the picture without it alongside. Film base stays on when you go to the next picture, until you press it again. The red × on a green circle takes that one sample away; <b>Start again</b> forgets them all.</li>
 <li>Choose <b>This picture</b> to try it on one picture, or <b>Whole roll</b> to put it on every picture of the roll.</li></ol>
 <p style="margin:6px 0">The list above has two ways to use the film base. <b>Film base alone</b> is for ordinary film (Kodak, Fuji, Agfa): it takes off the film's orange colour and nothing else. <b>Film base, evened out over the roll</b> is for old or faded film (Orwocolor, Svema) whose colours have drifted apart: it also balances the colours over all the roll's pictures, which goes wrong on a roll that is mostly one colour (it turns a roll full of red greenish).</p>
 <p style="margin:6px 0">Pictures with it on show <b>🎞 film corrected</b> under them, and beside an open picture a note says where its colour comes from: the roll's film base, or this frame alone. <b>Film correction</b> beside an open picture switches it off or on for that picture, and for several at once tick them and use <b>Film correction</b> in the row of actions. To take it off the whole roll choose <i>Off</i> in the list above. The picture files are never changed: <b>Show original</b> shows a picture as it was saved, and <b>Export</b> makes a copy with the correction in it.</p></details>
@@ -305,7 +308,7 @@ table.clr th:first-child,table.clr td:first-child{padding-left:0}
 <button class="icon" id="b-next" title="Next picture (→)" aria-label="Next picture">›</button>
 <span class="title" id="vtitle"></span>
 <span class="more">
-<button id="b-compare" aria-pressed="false" title="Show another version beside it (V)" hidden>Compare</button>
+<button id="b-compare" aria-pressed="false" title="Show another version beside it, or the picture without film correction (V)" hidden>Compare</button>
 <select id="cmpwith" hidden aria-label="Compare with"></select>
 <button id="b-finder" title="Show the file in Finder">Finder</button>
 <button id="b-lr" title="Open the file in Lightroom">Lightroom</button>

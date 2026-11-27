@@ -192,7 +192,11 @@ def make_handler(app):
                     if path == "/api/library/film_colour":
                         return self._send(app.library_film_colour(key, body.get("mode"), body.get("name") or "", body.get("balance")))
                     if path == "/api/library/film_base":
-                        return self._send(app.library_film_base(key, rel, body.get("x"), body.get("y"), str(body.get("use", "roll") or ""), bool(body.get("fresh"))))
+                        return self._send(app.library_film_base(key, rel, body.get("x"), body.get("y"), str(body.get("use", "roll") or ""), bool(body.get("fresh")), bool(body.get("suggested"))))
+                    if path == "/api/library/film_unsample":
+                        return self._send(app.library_film_unsample(key, rel, body.get("x"), body.get("y")))
+                    if path == "/api/library/film_not":
+                        return self._send(app.library_film_not(key, rel, body.get("x"), body.get("y")))
                     if path == "/api/library/film_use":
                         return self._send(app.library_film_use(key, body.get("use"), body.get("files") or ([rel] if rel else []), bool(body.get("base"))))
                     if path == "/api/library/to_develop":

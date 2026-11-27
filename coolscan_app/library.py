@@ -49,6 +49,9 @@ SMALL_SIDE = 360          # the small pictures in a folder's grid
 BIG_SIDE = 1600           # the picture on show
 PICTURES_MOST = 2000      # per folder
 SAMPLES_MOST = 12         # spots of clear film kept for a roll's film base
+CLEAR_FILE = "ClearFilm.json"   # answers to "clear film?" suggestions, kept with the roll
+CLEAR_MOST = 200
+SPOT_NEAR = 0.08   # as a part of the frame: closer than this is the same spot
 SKIP_FOLDERS = {"RAW", "Positive", DEVELOPED_FOLDER, CROPPED_FOLDER, JPEG_FOLDER, "Cropped", "Tests", "Earlier rolls"}
 _SIDE_FILE = re.compile(r"_(IR|negative)\.tiff?$", re.I)
 _TIF = (".tif", ".tiff")
@@ -561,7 +564,8 @@ class LibraryMixin:
 
     def library_png(self, key, rel, big=False, view="edited"):
         """A picture for the page: small (cached on disk) or the one on show (kept for the last few).
-        view: "edited" (with the Library's crop and turn), "turned" (turned, not cut: for cropping) or "original"."""
+        view: "edited" (with the Library's crop and turn), "turned" (turned, not cut: for cropping), "original" or
+        "nofilm" (edited, but without the roll's film correction: shown beside the corrected one)."""
         folder, path = self._lib_file(key, rel)
         if view == "negative":   # the picture's RAW file as scanned, to pick the film base on
             raw = self._lib_raw_of(folder, path, rel)
@@ -572,7 +576,7 @@ class LibraryMixin:
         e = None if view == "original" else self._lib_edit_of(folder, rel)
         crop = view != "turned"
         fix = None
-        if view != "original" and (filmfix.read_roll(folder) is not None or self._lib_own_colour(folder, path, rel)):
+        if view not in ("original", "nofilm") and (filmfix.read_roll(folder) is not None or self._lib_own_colour(folder, path, rel)):
             fix = self._lib_fix(folder, path, rel)[0]
         tag = (str(path), int(st.st_mtime), st.st_size) + ((repr(e), crop) if e else ()) + \
             (("film", hashlib.sha1(repr(fix["numbers"]).encode()).hexdigest(), fix["m"]["tone"]) if fix else ())
@@ -1403,7 +1407,7 @@ class LibraryMixin:
         self._lib_colour_changed(folder)
         return {"ok": True, "film_colour": self._lib_colour_state(folder)}
 
-    def library_film_base(self, key, rel, x, y, use="roll", fresh=False):
+    def library_film_base(self, key, rel, x, y, use="roll", fresh=False, suggested=False):
         """Measure the film base (the clear film between or beside the frames) at a spot of a picture's RAW
         file and keep it with the roll. use "roll": the folder's negatives are coloured from it at once;
         "": it is only kept (pictures already coloured from the film base follow it), and library_film_use
@@ -1453,6 +1457,11 @@ class LibraryMixin:
                 warn.append("This spot is not the same colour as your other samples, so one of them may not be clear film. "
                             "Start again if the colours look wrong.")
         samples.append({"from": rel, "spot": [round(x, 4), round(y, 4)], "base": [round(v, 4) for v in base]})
+        if suggested:   # the person took the app's suggestion: noted, for teaching the finder later
+            try:
+                self._lib_clear_note(folder, "used", rel, x, y, base)
+            except OSError:
+                pass
         samples = samples[-SAMPLES_MOST:]
         base = [float(np.mean([q["base"][c] for q in samples])) for c in range(3)]
         d = {"mode": "base", "lo": [round(v, 4) for v in base], "hi": [round(float(v), 4) for v in hi],
@@ -1475,6 +1484,41 @@ class LibraryMixin:
         return {"ok": True, "warn": " ".join(warn), "base": d["base"], "samples": len(samples),
                 "film_colour": self._lib_colour_state(folder)}
 
+    def library_film_unsample(self, key, rel, x, y):
+        """Take one sample of the roll's film base away again (one taken at the wrong place): the sample of
+        this picture nearest the spot. The film base is the average of the ones left."""
+        folder, path = self._lib_file(key, rel)
+        try:
+            x, y = float(x), float(y)
+        except (TypeError, ValueError):
+            return {"ok": False, "error": "No sample there."}
+        d = {k: v for k, v in (filmfix.read_roll(folder) or {}).items() if k not in ("about", "changed")}
+        samples = [dict(q) for q in d.get("samples") or [] if isinstance(q, dict) and len(q.get("base") or ()) == 3 and len(q.get("spot") or ()) == 2]
+        mine = [q for q in samples if q.get("from") == rel]
+        if not mine:
+            return {"ok": False, "error": "No sample there."}
+        gone = min(mine, key=lambda q: (q["spot"][0] - x) ** 2 + (q["spot"][1] - y) ** 2)
+        if abs(gone["spot"][0] - x) > 0.03 or abs(gone["spot"][1] - y) > 0.03:
+            return {"ok": False, "error": "No sample there."}
+        if len(samples) == 1:
+            return {"ok": False, "error": "This is the roll's only sample. Press Start again and click the right place instead."}
+        samples.remove(gone)
+        base = [round(float(np.mean([q["base"][c] for q in samples])), 4) for c in range(3)]
+        last = samples[-1]
+        d.update(samples=samples, base=base, spot=last["spot"])
+        d["from"] = last.get("from")
+        if d.get("mode") == "base":
+            d["lo"] = base
+        if "base_lo" in d:
+            d["base_lo"] = base
+        try:
+            filmfix.write_roll(folder, d)
+        except OSError as e:
+            return {"ok": False, "error": f"Could not save the film colour ({e.strerror or e})."}
+        self.say(f"library: one film base sample of {folder.name} taken away ({len(samples)} left)")
+        self._lib_colour_changed(folder)
+        return {"ok": True, "base": base, "samples": len(samples), "film_colour": self._lib_colour_state(folder)}
+
     def library_film_spots(self, key, rel):
         """For the Film base picker on one picture: where its frame as scanned seems to show clear film
         (suggestions only, for the person to click or ignore), and the samples already kept from it."""
@@ -1495,12 +1539,65 @@ class LibraryMixin:
         # thinnest thing in it is a deep shadow), and the colour of the roll's samples so far
         kept = [q["base"] for q in d.get("samples") or [] if isinstance(q, dict) and len(q.get("base") or ()) == 3]
         mean = [float(np.mean([b[c] for b in kept])) for c in range(3)] if kept else None
-        for q in filmfix.clear_film(planes[:3], exposures, most=4):
+        # not where a sample was already taken on this picture, and not where the person said "not film"
+        taken = mine + [q["spot"] for q in self._lib_clear_notes(folder).get("not_film", []) if q.get("from") == rel]
+        for q in filmfix.clear_film(planes[:3], exposures, most=6):
             if not q["rim"] or q["size"] < 0.004 or (mean and max(abs(a - b) for a, b in zip(q["base"], mean)) > 0.06):
+                continue
+            if any(abs(q["x"] - t[0]) < SPOT_NEAR and abs(q["y"] - t[1]) < SPOT_NEAR for t in taken):
                 continue
             out["suggested"].append({"x": q["x"], "y": q["y"]})
         out["suggested"] = out["suggested"][:2]
         return out
+
+    def _lib_clear_notes(self, folder):
+        """The roll's ClearFilm.json: what the person answered to "clear film?" suggestions ({"not_film":
+        [...], "used": [...]}, each {"from", "spot", "base"}). Suggestions said no to are not made again;
+        both lists are kept so the finder can be taught from them later."""
+        try:
+            d = json.loads((folder / CLEAR_FILE).read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            d = {}
+        out = {}
+        for k in ("not_film", "used"):
+            out[k] = [q for q in (d.get(k) if isinstance(d, dict) else None) or []
+                      if isinstance(q, dict) and len(q.get("spot") or ()) == 2]
+        return out
+
+    def _lib_clear_note(self, folder, kind, rel, x, y, base):
+        d = self._lib_clear_notes(folder)
+        other = "used" if kind == "not_film" else "not_film"
+        for k in (kind, other):   # one answer per spot: the latest
+            d[k] = [q for q in d[k] if not (q.get("from") == rel and abs(q["spot"][0] - x) < SPOT_NEAR and abs(q["spot"][1] - y) < SPOT_NEAR)]
+        d[kind].append({"from": rel, "spot": [round(x, 4), round(y, 4)], "base": [round(float(v), 4) for v in base] if base is not None else None})
+        d = {"about": "Coolscan: answers to the Film base picker's \"clear film?\" suggestions in this roll. not_film: "
+                      "said no (not suggested again); used: taken as a sample.",
+             "not_film": d["not_film"][-CLEAR_MOST:], "used": d["used"][-CLEAR_MOST:]}
+        tmp = folder / (CLEAR_FILE + ".part")
+        tmp.write_text(json.dumps(d, indent=1), encoding="utf-8")
+        os.replace(tmp, folder / CLEAR_FILE)
+
+    def library_film_not(self, key, rel, x, y):
+        """The person says a suggested spot is not clear film: noted with the roll, and not suggested again."""
+        folder, path = self._lib_file(key, rel)
+        try:
+            x, y = min(1.0, max(0.0, float(x))), min(1.0, max(0.0, float(y)))
+        except (TypeError, ValueError):
+            return {"ok": False, "error": "No spot."}
+        base = None
+        try:
+            raw = self._lib_raw_of(folder, path, rel) if not rel.startswith("RAW/") else path
+            note = read_tiff_info(raw).get("coolscan") or {}
+            exposures = self._lib_exposures(folder, raw.name.rsplit(".", 1)[0], note)
+            planes, _ = read_small(raw, 1600)
+            base = filmfix.base_at(planes[:3], exposures, x, y)[0]
+        except Exception:  # noqa: BLE001  (the answer counts even when the spot cannot be measured again)
+            pass
+        try:
+            self._lib_clear_note(folder, "not_film", rel, x, y, base)
+        except OSError as e:
+            return {"ok": False, "error": f"Could not note that with the roll ({e})."}
+        return {"ok": True}
 
     def library_film_use(self, key, use, files=None, base=False):
         """Put the roll's film colour on pictures: use "roll" = every picture of the folder, "pictures" =
