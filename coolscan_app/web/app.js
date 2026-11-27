@@ -218,11 +218,8 @@ try { cards = JSON.parse(localStorage.getItem('coolscan.cards') || '{}'); } catc
 document.querySelectorAll('details.card').forEach(d => {
   if (d.id in cards) d.open = !!cards[d.id];
   d.addEventListener('toggle', () => {
-    // in the left column one card is open at a time, so the column does not scroll
-    if (d.open && d.parentElement && d.parentElement.id === 'side') for (const o of document.querySelectorAll('#side > details.card[open]')) if (o !== d) o.open = false;
     cards[d.id] = d.open; try { localStorage.setItem('coolscan.cards', JSON.stringify(cards)); } catch (e) { /* private window: fine */ } });
 });
-setTimeout(() => { const open = [...document.querySelectorAll('#side > details.card[open]')]; open.slice(1).forEach(o => { o.open = false; }); }, 0);
 document.querySelectorAll('.card .q').forEach(b => {
   b.setAttribute('aria-expanded', 'false'); b.title = 'Explain these settings';
   b.addEventListener('click', ev => { ev.preventDefault(); ev.stopPropagation(); b.setAttribute('aria-expanded', String(b.closest('.card').classList.toggle('showhelp'))); });
