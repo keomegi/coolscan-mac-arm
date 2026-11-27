@@ -122,13 +122,15 @@ def roll_numbers(folder, d=None):
         p = film_profile_from(measured_frames(folder))
         return _numbers(p["lo"], p["hi"], p.get("curve")) if p else None
     if d["mode"] == "base" and d.get("balance") == "plain":
-        # the picked base alone: each colour starts at the film base and all three run alike from there
-        # (what the film's maker made them do). Nothing is taken from what the roll's pictures show, so a
-        # roll full of one colour (red curtains, grass) keeps it.
+        # the picked base alone: each colour runs from the film base (black) to the brightest the roll's
+        # frames reach in that colour (white), in a straight line. No colour curve from what the roll's
+        # pictures show on average, so a roll full of one colour (red curtains, grass) keeps it. (Giving
+        # the three colours the same range instead turned whites cream on Kodak Gold, Roll 015.)
         try:
             lo, hi = [float(v) for v in d["lo"]], [float(v) for v in d["hi"]]
-            span = sorted(h - a for a, h in zip(lo, hi))[1]
-            return _numbers(lo, [a + span for a in lo])
+            if len(lo) != 3 or len(hi) != 3:
+                return None
+            return _numbers(lo, hi)
         except (KeyError, TypeError, ValueError, IndexError):
             return None
     if d["mode"] == "base":

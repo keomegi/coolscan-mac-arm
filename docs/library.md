@@ -77,15 +77,18 @@ Code: `coolscan_app/exporting.py`, `web/export.js`; checks `checks/scripts/expor
 **Two ways to use the film base** (the list in the **Film correction, whole roll** row;
 `"balance"` in `FilmProfile.json`):
 
-- **Film base alone** (`plain`, what a first pick gets): each colour starts at the film base and
-  all three run alike from there. It takes the film's orange colour off and assumes nothing about
-  the pictures. For ordinary film (Kodak, Fuji, Agfa).
+- **Film base alone** (`plain`, what a first pick gets): each colour runs in a straight line from
+  the film base (black) to the brightest the roll's frames reach in that colour (white). It takes
+  the film's orange colour off and does not balance the pictures against each other. For ordinary
+  film (Kodak, Fuji, Agfa). (Until 92660de the three colours were given the same range instead;
+  that turned whites cream on Roll 015.)
 - **Film base, evened out over the roll** (`roll`; rolls picked before 2026-11-27 are this): on
   top of the base, the colours are balanced over all the roll's frames (the colour curve below).
   For old or faded film whose colour layers have drifted apart (Orwocolor, Svema). It assumes the
   roll as a whole has no colour of its own, so a roll that is mostly one colour comes out with the
-  opposite cast: Roll 015 (Kodak Gold, Christmas, red curtains and carpet) turned green with it,
-  and is right with the base alone.
+  opposite cast: Roll 015 (Kodak Gold, Christmas, red curtains and carpet) turned green with it.
+  With the base alone its whites measure neutral on four frames (1, 4, 12, 16); snow at night
+  still leans pink.
 
 **Where a picture's colour comes from** is written beside the open picture, next to the Film
 correction button: "Colour: roll's film base", "roll's film base, evened out", "evened out over the

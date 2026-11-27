@@ -409,8 +409,8 @@ check("a click on a spot again takes its place", r4["samples"] == 3)
 check("a first film base is used alone", d.get("balance") == "plain" and r3["film_colour"]["balance"] == "plain")
 res = app.library_film_use(key, "roll", base=True)
 nums = filmfix.roll_numbers(roll)
-spans = [round(h - a, 3) for a, h in zip(nums["lo"], nums["hi"])]
-check("alone: no curve, and the three colours run alike from the base", res.get("ok") and "curve" not in nums and max(spans) - min(spans) < 0.002
+check("alone: no curve, each colour from the film base to the brightest of the roll", res.get("ok") and "curve" not in nums
+      and max(abs(a - b) for a, b in zip(nums["hi"], filmfix.read_roll(roll)["hi"])) < 1e-6
       and max(abs(a - b) for a, b in zip(nums["lo"], filmfix.read_roll(roll)["base"])) < 1e-6, str(nums))
 info = app.library_info(key, rel)["film_colour"]
 check("the picture says where its colour comes from", info["on"] and info["source"][0] == "Roll's film base" and "3 samples" in info["source"][1], str(info.get("source")))
