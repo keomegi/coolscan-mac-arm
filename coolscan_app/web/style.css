@@ -511,3 +511,9 @@ body.main #bar .quiet #status{order:0;flex:none;max-width:none;overflow:visible;
 .clr .x{position:absolute;right:3px;top:50%;transform:translateY(-50%);width:20px;height:20px;min-width:0;padding:0;border:0;border-radius:50%;background:transparent;color:var(--ink2);font-size:15px;line-height:1;cursor:pointer}
 .clr .x:hover{background:var(--line2);color:var(--ink)}
 .row>label:first-child{flex:1;min-width:0}
+
+/* Settings > Appearance > App icon: the two icons, the chosen one marked */
+.iconpick{display:flex;gap:18px;margin:8px 0 4px}
+.iconpick figure{margin:0;padding:8px 10px 6px;border:2px solid transparent;border-radius:12px;text-align:center;font-size:12px;color:var(--ink2);opacity:.55}
+.iconpick figure.on{border-color:var(--acc);opacity:1;color:var(--ink)}
+.iconpick img{display:block;width:96px;height:96px;margin:0 auto 2px}

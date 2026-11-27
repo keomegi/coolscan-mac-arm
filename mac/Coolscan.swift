@@ -43,18 +43,42 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     }
 
     // Settings > Appearance: the page says "light", "dark" or "system"; the window and its title bar follow.
+    // Settings > Appearance > App icon: the page says "strip" or "classic".
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-        guard message.name == "appearance", let mode = message.body as? String else { return }
-        switch mode {
+        guard let text = message.body as? String else { return }
+        if message.name == "appicon" { setAppIcon(text); return }
+        guard message.name == "appearance" else { return }
+        switch text {
         case "light": NSApp.appearance = NSAppearance(named: .aqua)
         case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
         default: NSApp.appearance = nil   // as the Mac is set
         }
     }
 
+    /// The app has two icons in its Resources: AppIcon ("strip", the one it is built with) and AppIconClassic.
+    /// The Dock icon changes at once. So that the Dock, Launchpad and the Finder also show the chosen one
+    /// while the app is closed, "classic" is put on the app as a custom icon (as Get Info > paste does) and
+    /// "strip" takes that custom icon off again. It is only touched when it is not already as wanted.
+    var iconNow = ""
+    func setAppIcon(_ name: String) {
+        let classic = name == "classic"
+        let wanted = classic ? "classic" : "strip"
+        if wanted == iconNow { return }
+        guard let url = Bundle.main.url(forResource: classic ? "AppIconClassic" : "AppIcon", withExtension: "icns"),
+              let image = NSImage(contentsOf: url) else { return }
+        iconNow = wanted
+        NSApp.applicationIconImage = image
+        let bundle = Bundle.main.bundlePath
+        let hasCustom = FileManager.default.fileExists(atPath: bundle + "/Icon\r")
+        if hasCustom != classic {
+            NSWorkspace.shared.setIcon(classic ? image : nil, forFile: bundle, options: [])
+        }
+    }
+
     func buildWindow() {
         let config = WKWebViewConfiguration()
         config.userContentController.add(self, name: "appearance")   // Settings > Appearance (web/theme.js)
+        config.userContentController.add(self, name: "appicon")      // Settings > Appearance > App icon (web/theme.js)
         config.websiteDataStore = .default()   // keeps the page's own small settings between runs
         webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = self

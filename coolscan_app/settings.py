@@ -43,6 +43,7 @@ def default_settings():
         "notify_on": False,  # messages when a strip is done (needs extras/notify.py); off = none of the ways below is used
         "notify_mac": False, "notify_shortcut": "", "notify_ntfy": "",
         "appearance": "system",  # the pages and the Mac app window: "system" (as the Mac is set), "light" or "dark"
+        "app_icon": "strip",  # the Mac app's icon: "strip" (film strip to photo) or "classic" (light beam)
         "log_days": 30,  # the app log and driver notes in logs/ older than this are deleted; 0 = keep them all
         "roll": "", "use_roll": True,  # False: save straight into the folder, no roll folder or _R part
         "overwrite": False,  # a typed Next number may overwrite pictures already there (the page asks first)
@@ -139,6 +140,8 @@ class SettingsMixin:
                 self.settings[k] = v
         if self.settings["appearance"] not in ("system", "light", "dark"):
             self.settings["appearance"] = "system"
+        if self.settings["app_icon"] not in ("strip", "classic"):
+            self.settings["app_icon"] = "strip"
         # the Nikon ICE helper is no longer a choice: what pointed to it uses IR Clean
         if self.settings["dust_method"] not in ("builtin", "pass"):
             self.settings["dust_method"] = "builtin"

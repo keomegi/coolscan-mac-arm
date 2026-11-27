@@ -20,6 +20,27 @@ from .scanner.demo import DEMO_MODEL_NAMES
 
 ABOUT = "Coolscan: a small Mac app for Nikon Coolscan film scanners. It opens in your web browser."
 WEB = Path(__file__).resolve().parent / "web"   # the page; read from disk each time, so a browser reload shows an edit
+MAC = Path(__file__).resolve().parent.parent / "mac"
+# the Mac app's icons (Settings > Appearance > App icon): the setting's value -> its file in mac/
+APP_ICONS = {"strip": "AppIcon.icns", "classic": "AppIconClassic.icns"}
+
+
+def app_icon_png(name, size=256):
+    """The picture of one app icon, taken out of its .icns file (which holds PNGs, one per size); None if it is not there."""
+    try:
+        data = (MAC / APP_ICONS[name]).read_bytes()
+    except (KeyError, OSError):
+        return None
+    want = {128: b"ic07", 256: b"ic08", 512: b"ic09"}.get(size, b"ic08")
+    at = 8
+    while at + 8 <= len(data):
+        kind, length = data[at:at + 4], struct.unpack(">I", data[at + 4:at + 8])[0]
+        if length < 8:
+            break
+        if kind == want and data[at + 8:at + 16] == b"\x89PNG\r\n\x1a\n":
+            return data[at + 8:at + length]
+        at += length
+    return None
 PAGE_FILES = {"/": ("index.html", "text/html; charset=utf-8"), "/style.css": ("style.css", "text/css; charset=utf-8"),
               "/app.js": ("app.js", "text/javascript; charset=utf-8"),
               "/develop": ("develop.html", "text/html; charset=utf-8"),
@@ -133,6 +154,11 @@ def make_handler(app):
                 return self._send(app.croplearn_report())
             if path == "/api/turnlearn":   # the learning auto rotate: the same
                 return self._send(app.turnlearn_report())
+            if path.startswith("/appicon/") and path.endswith(".png"):   # Settings > Appearance shows the two icons
+                png = app_icon_png(path.rsplit("/", 1)[1][:-4])
+                if png:
+                    return self._send(png, "image/png")
+                return self._send({"error": "not found"}, code=404)
             if path == "/api/state":
                 return self._send(app.state())
             if path == "/api/shortcuts":
@@ -418,6 +444,8 @@ def make_handler(app):
                     if k in ("roll", "film_description", "film_camera", "rolls", "presets", "film_profile", "film_profiles", "test_runs", "ir", "strip_turn_rolls"):
                         continue  # these have their own buttons, which also look after the folder
                     if k == "appearance" and v not in ("system", "light", "dark"):
+                        continue
+                    if k == "app_icon" and v not in APP_ICONS:
                         continue
                     if k in app.settings:
                         old = app.settings[k]

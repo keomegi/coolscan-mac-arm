@@ -37,6 +37,8 @@ def copy_app(dest, without_optional=False):
     shutil.copy2(ROOT / "coolscan.py", dest / "coolscan.py")
     shutil.copytree(PACKAGE, dest / "coolscan_app", ignore=ignore)
     shutil.copytree(ROOT / "checks" / "scripts", dest / "checks" / "scripts", ignore=ignore)
+    if (ROOT / "mac").is_dir():   # the app's icons, which Settings > Appearance shows
+        shutil.copytree(ROOT / "mac", dest / "mac", ignore=ignore)
     if without_optional:
         for f in OPTIONAL_FILES:
             (dest / f).unlink(missing_ok=True)

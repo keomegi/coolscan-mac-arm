@@ -327,6 +327,12 @@
 <p class="what">How the app looks, on every page.</p>
 <label class="row"><span>Appearance</span><select id="s-appearance"><option value="system">Use system (as the Mac is set)</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
 <p class="help">Use system follows the Mac: System Settings › Appearance. Light and Dark keep the app that way whatever the Mac is set to. In the Mac app the window's title bar follows too (needs the app built since 2026-11-27: <code>bash mac/build_app.sh</code>).</p>
+<div class="sub">App icon</div>
+<p class="what">The picture the Mac app has in the Dock, in Launchpad and in the Finder.</p>
+<label class="row"><span>App icon</span><select id="s-app_icon"><option value="strip">Film strip to photo</option><option value="classic">Light beam</option></select></label>
+<div class="iconpick" id="iconpick" aria-hidden="true"><figure data-icon="strip"><img src="/appicon/strip.png" alt="" width="96" height="96"><figcaption>Film strip to photo</figcaption></figure><figure data-icon="classic"><img src="/appicon/classic.png" alt="" width="96" height="96"><figcaption>Light beam</figcaption></figure></div>
+<p class="hint" id="iconmsg" role="status" aria-live="polite"></p>
+<p class="help">The Dock icon changes at once while the app is open. The app also keeps the choice on itself, so the Dock, Launchpad and the Finder show it when the app is closed (the Finder can take a moment). Opened in a browser instead of the Mac app, there is no icon to change: the choice is kept for the app.</p>
 </section>
 <section class="settab" data-tab="Logs">
 <div class="sub">Logs and cache</div>

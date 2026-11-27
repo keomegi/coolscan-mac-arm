@@ -74,9 +74,11 @@ def test_kill_stops_the_server(app_copy, home):
 
 def test_mac_app_files():
     mac = ROOT / "mac"
-    for name in ("Coolscan.swift", "build_app.sh", "AppIcon.icns"):
+    for name in ("Coolscan.swift", "build_app.sh", "AppIcon.icns", "AppIconClassic.icns"):
         assert (mac / name).is_file(), name
-    assert (mac / "AppIcon.icns").read_bytes()[:4] == b"icns"
+    for name in ("AppIcon.icns", "AppIconClassic.icns"):      # both go into the app; Settings chooses
+        assert (mac / name).read_bytes()[:4] == b"icns"
+        assert name in (mac / "build_app.sh").read_text()
     swift = (mac / "Coolscan.swift").read_text()
     assert '"--window"' in swift and "COOLSCAN_URL " in swift and "CoolscanFolder" in swift
     assert "CoolscanFolder" in (mac / "build_app.sh").read_text()

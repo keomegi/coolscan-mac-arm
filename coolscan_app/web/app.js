@@ -31,7 +31,7 @@ const FORMAT_NAMES = {'135': '35 mm', half: 'Half frame', IX240: 'APS (IX240)', 
 const keys = ['film', 'format', 'preview_dpi', 'invert_preview', 'rotate180', 'focus_mode', 'focus_position', 'exposure_mode',
   'white_balance', 'dpi', 'samples', 'clean', 'negatives', 'archive', 'outdir', 'basename', 'digits', 'start', 'photo_date',
   'colour_space', 'name_date', 'tone', 'stop_on_errors', 'eject_after', 'scan_log', 'auto_thumbnail', 'dust_method', 'grain',
-  'restore', 'notify_mac', 'notify_shortcut', 'notify_ntfy', 'multi_exposure', 'crop_scan', 'auto_crop', 'use_roll', 'overwrite', 'frame_auto', 'show_frame_offset', 'auto_crop_trim', 'auto_crop_sides', 'notify_on', 'log_days', 'appearance', 'archive_default', 'auto_crop_learn', 'crop_learn_delete_after', 'auto_turn', 'auto_turn_learn', 'preview_af', 'preview_ae', 'show_rotate180', 'auto_preview', 'superfine'];
+  'restore', 'notify_mac', 'notify_shortcut', 'notify_ntfy', 'multi_exposure', 'crop_scan', 'auto_crop', 'use_roll', 'overwrite', 'frame_auto', 'show_frame_offset', 'auto_crop_trim', 'auto_crop_sides', 'notify_on', 'log_days', 'appearance', 'app_icon', 'archive_default', 'auto_crop_learn', 'crop_learn_delete_after', 'auto_turn', 'auto_turn_learn', 'preview_af', 'preview_ae', 'show_rotate180', 'auto_preview', 'superfine'];
 keys.forEach(k => { const e = $('s-' + k); e.addEventListener('change', () => api('/api/settings', {[k]: e.type === 'checkbox' ? e.checked : e.value})); });
 
 // ---------------------------------------------------------------- the bar: scanner and main actions
@@ -201,6 +201,14 @@ async function shortcutNames() {
 $('s-notify_shortcut').addEventListener('focus', shortcutNames);
 // Appearance is shown at once (theme.js), on this page and on the page a Settings window sits in
 $('s-appearance').addEventListener('change', () => { if (window.CoolscanAppearance) CoolscanAppearance.set($('s-appearance').value); });
+// App icon: the Mac app changes its Dock icon at once (theme.js tells it); the two pictures show which one is chosen
+function drawAppIcon() {
+  const v = $('s-app_icon').value, mac = window.CoolscanAppIcon ? CoolscanAppIcon.where() : 'browser';
+  for (const f of document.querySelectorAll('#iconpick figure')) f.classList.toggle('on', f.dataset.icon === v);
+  $('iconmsg').textContent = mac === 'old' ? 'This Coolscan.app was built before the icons could be changed. Build it again to use this: bash mac/build_app.sh'
+    : mac === 'browser' ? 'You are in a browser: the choice is kept and used by the Mac app (Coolscan.app).' : '';
+}
+$('s-app_icon').addEventListener('change', () => { if (window.CoolscanAppIcon) CoolscanAppIcon.set($('s-app_icon').value); drawAppIcon(); });
 // the x in a text setting empties it and saves that; it shows only while there is something to clear
 function drawClears() { for (const b of document.querySelectorAll('button[data-clear]')) b.hidden = !$(b.dataset.clear).value; }
 for (const b of document.querySelectorAll('button[data-clear]')) {
@@ -930,6 +938,7 @@ function render(force) {
     else if (k === 'start') e.value = S.next_number;
     else if (!['dpi', 'preview_dpi', 'samples', 'format'].includes(k)) e.value = st[k] ?? '';
   });
+  drawAppIcon();
   const opt = c ? c.optical_dpi : 2900, lo = c && c.x_dpi_range ? c.x_dpi_range[0] : 73, dpis = [];
   for (let n = 1; n <= 40; n++) { const d = Math.round(opt / n); if (d >= lo) dpis.push(d); }
   fillSelect('s-dpi', dpis, st.dpi); fillSelect('s-preview_dpi', dpis.filter(d => d <= 1000), st.preview_dpi);

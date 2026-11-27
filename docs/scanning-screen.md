@@ -289,7 +289,7 @@ buttons says what is set now.
   changed, in one window over the page, on seven tabs: **Saving** (Save as, File names),
   **Thumbnail and preview**, **Scanning** (while a strip is scanned, when it is done, frame
   positions, Archive mode), **Crop** (auto crop and learning from your crops), **Auto rotate** (and
-  learning from your turns), **Notifications**, **Appearance** (Light, Dark, or Use system: as the Mac is set; it applies to every page) and **Logs**. Each group opens with a line saying
+  learning from your turns), **Notifications**, **Appearance** (Light, Dark, or Use system: as the Mac is set; it applies to every page; and App icon: which of its two icons the Mac app wears, Film strip to photo or Light beam) and **Logs**. Each group opens with a line saying
   what it is; its "?" shows the longer explanation. Learning happens on your Mac only; each of the
   two learning groups has a switch to stop it and **Reset to default**, which goes back to the
   model that came with the app. The **Preview** group can switch off

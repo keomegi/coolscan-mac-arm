@@ -34,7 +34,9 @@ version="$(cd "$here" && git rev-parse --short HEAD 2>/dev/null || echo dev)"
 
 mkdir -p "$work/Coolscan.app/Contents/MacOS" "$work/Coolscan.app/Contents/Resources"
 cp "$work/Coolscan" "$work/Coolscan.app/Contents/MacOS/Coolscan"
+# both icons go in: AppIcon is the one the app is built with, Settings > Appearance > App icon changes to the other
 cp "$here/mac/AppIcon.icns" "$work/Coolscan.app/Contents/Resources/AppIcon.icns"
+cp "$here/mac/AppIconClassic.icns" "$work/Coolscan.app/Contents/Resources/AppIconClassic.icns"
 cat > "$work/Coolscan.app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

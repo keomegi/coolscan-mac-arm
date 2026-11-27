@@ -21,7 +21,12 @@ Spotlight find it. Open it, then right-click its Dock icon > Options > Keep in D
 - If the app crashes or is force-quit, the server notices and stops by itself too.
 - What Python printed while starting is in `~/Library/Logs/Coolscan.log` (View > Show Start-up Log).
 - View > Open in Browser still opens the page in a browser if you want both.
-- The icon is drawn by `mac/make_icon.py` (needs Pillow) into `mac/AppIcon.icns`.
+- The app has two icons: "Film strip to photo" (`mac/AppIcon.icns`, the one it is built with) and
+  "Light beam" (`mac/AppIconClassic.icns`). Settings › Appearance › App icon chooses. The Dock icon
+  changes at once; so that the Dock, Launchpad and the Finder show it while the app is closed too,
+  the app puts "Light beam" on itself as a custom icon (what Get Info › paste does) and takes it
+  off again for "Film strip to photo". Building the app again puts it back as chosen the next time
+  it opens. Both are drawn by `mac/make_icon.py` (needs Pillow).
 - Don't run `python3 coolscan.py` in Terminal at the same time: only one can use port 8765 and the
   scanner. If you do, the app says the port is busy.
 

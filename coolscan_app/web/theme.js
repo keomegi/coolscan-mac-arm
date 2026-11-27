@@ -39,11 +39,22 @@
   }
   window.CoolscanAppearance = {get: () => mode, set, apply};
 
+  // App icon (Settings > Appearance): the Mac app is told which of its two icons to wear. where() says where
+  // the page is: 'app' (a Coolscan.app that can change its icon), 'old' (one built before it could), 'browser'.
+  const handlers = () => { try { return window.webkit.messageHandlers; } catch (e) { return null; } };
+  window.CoolscanAppIcon = {
+    where: () => { const h = handlers(); return !h || !h.appearance ? 'browser' : h.appicon ? 'app' : 'old'; },
+    set: name => { try { handlers().appicon.postMessage(name === 'classic' ? 'classic' : 'strip'); } catch (e) { /* not in the Mac app */ } },
+  };
+
   apply();
   document.addEventListener('DOMContentLoaded', apply);
   window.addEventListener('load', apply);
   // changed in another window or in the Settings window shown inside this page
   window.addEventListener('storage', ev => { if (ev.key === KEY) set(ev.newValue || 'system', false); });
   // the app's saved setting is the one that counts (this browser's copy only avoids a flash at the start)
-  fetch('/api/state').then(r => r.json()).then(s => { if (s && s.settings && s.settings.appearance) set(s.settings.appearance); }).catch(() => {});
+  fetch('/api/state').then(r => r.json()).then(s => {
+    if (s && s.settings && s.settings.appearance) set(s.settings.appearance);
+    if (s && s.settings && s.settings.app_icon) window.CoolscanAppIcon.set(s.settings.app_icon);
+  }).catch(() => {});
 })();
