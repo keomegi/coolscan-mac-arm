@@ -106,6 +106,8 @@ def make_handler(app):
                 try:
                     if path == "/api/library/rolls":
                         return self._send(app.library_rolls())
+                    if path == "/api/library/changes":   # asked every few seconds: has anything been saved since?
+                        return self._send(app.library_changes(q.get("key")))
                     if path == "/api/library/roll":
                         return self._send(app.library_roll(q.get("key", "")))
                     if path == "/api/library/search":

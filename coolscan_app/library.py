@@ -372,6 +372,44 @@ class LibraryMixin:
             out.insert(0, loose)
         return {"ok": True, "base": self._short_path(base), "rolls": out}
 
+    def library_changes(self, key=None):
+        """A mark that changes when pictures arrive, go or are written again: every folder's count of
+        pictures, and for the folder on show (key) each picture's size and time. The page asks every few
+        seconds while it is open and loads its lists again only when the mark has changed, so pictures
+        show up as the scanner saves them. (A file's time cannot tell whether it is still being written:
+        a scan's file is given the time the photo was taken. The page waits for the same mark twice.)"""
+        base = self._lib_base()
+        parts = [str(self.settings["roll"] if self.settings["use_roll"] else "")]
+
+        def look(folder, detail):
+            n = 0
+            try:
+                with os.scandir(folder) as it:
+                    for e in sorted(it, key=lambda e: e.name):
+                        if e.name.startswith(".") or not _is_picture(e.name):
+                            continue
+                        n += 1
+                        if detail:
+                            try:
+                                st = e.stat()
+                            except OSError:
+                                continue
+                            parts.append(f"{e.name}:{st.st_size}:{st.st_mtime_ns}")
+            except OSError:
+                pass
+            return n
+
+        try:
+            subs = sorted(e.name for e in os.scandir(base) if e.is_dir() and not e.name.startswith(".") and e.name not in SKIP_FOLDERS)
+        except OSError:
+            subs = []
+        key = None if key is None else str(key).strip("/")
+        for name, folder in [("", base)] + [(n, base / n) for n in subs]:
+            counts = [look(f, name == key) for f in (folder, folder / "Positive", folder / "RAW")]
+            parts.append(name + "=" + "/".join(map(str, counts)))
+        mark = hashlib.sha1("\n".join(parts).encode("utf-8", "replace")).hexdigest()[:16]
+        return {"ok": True, "mark": mark}
+
     def library_roll(self, key):
         """One folder: its description, its pictures and what else is in it."""
         folder = self._lib_folder(key)

@@ -348,6 +348,36 @@ check("and it can be cropped", res.get("ok"), str(res))
 r009 = next(r for r in app.library_rolls()["rolls"] if r["name"] == "Roll 009 - mixed")
 check("the roll counts each frame once", r009["count"] == 3, str(r009))
 
+print("ZZ the mark the page asks for while it is open (pictures saved during a scan show up by themselves)")
+import os, time
+K9 = "Roll 009 - mixed"
+old = time.time() - 60
+for f in base.rglob("*.tif"):
+    os.utime(f, (old, old))
+m0 = app.library_changes(K9)
+check("a mark", m0["ok"] and len(m0["mark"]) == 16, str(m0))
+check("the same again when nothing changed", app.library_changes(K9)["mark"] == m0["mark"])
+picture(r9 / "20261109_004_R009.tif", datetime.datetime(2004, 7, 1, 9, 0, 3))
+m1 = app.library_changes(K9)
+check("a new picture changes it", m1["mark"] != m0["mark"], str(m1))
+os.utime(r9 / "20261109_004_R009.tif", (old, old))
+m2 = app.library_changes(K9)
+check("so does its time alone (set when the file is finished)", m2["mark"] not in (m0["mark"], m1["mark"]))
+picture(r1 / "20261101_009_R001.tif", datetime.datetime(2004, 3, 5, 10, 1, 0))
+m3 = app.library_changes(K9)
+check("a picture in another roll changes it too (the folder list's counts)", m3["mark"] != m2["mark"], str(m3))
+(r9 / "20261109_004_R009_IR.tif").write_bytes(b"x")
+(r9 / "Library.json").touch()
+check("infrared files and the app's own lists do not", app.library_changes(K9)["mark"] == m3["mark"])
+with open(r9 / "20261109_001_R009.tif", "ab") as f:
+    f.write(bytes(2))
+os.utime(r9 / "20261109_001_R009.tif", (old, old))
+check("a picture written again does (same name, other size)", app.library_changes(K9)["mark"] != m3["mark"])
+check("no folder on show: still a mark", app.library_changes()["ok"] and app.library_changes("no such")["ok"])
+app.settings.update(outdir=str(tmp / "nowhere"))
+check("no scans folder: still an answer", app.library_changes("x")["ok"])
+app.settings.update(outdir=str(base))
+
 print()
 print("FAILED: " + ", ".join(bad) if bad else "all library checks passed")
 sys.exit(1 if bad else 0)

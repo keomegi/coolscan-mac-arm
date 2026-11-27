@@ -1,5 +1,13 @@
 # Library and Auto crop, in detail
 
+## While a scan is running
+
+Scanned pictures can stay open during a scan: a picture shows up in its roll a few seconds after it
+is saved, and the folder list on the left follows (counts, a new roll). Nothing has to be reloaded.
+The page asks the app every two seconds whether anything was saved and loads its lists again only
+then. It holds off while you crop, pick the film base, have a window open or type in a field, and
+catches up when you are done. Ticks, filters and the picture on show stay as they are.
+
 ## Library: crop and turn without changing the files
 
 In the Library (http://127.0.0.1:8765/library), crop and turn work like Lightroom: **the picture

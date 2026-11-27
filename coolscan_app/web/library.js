@@ -164,6 +164,8 @@ for (const f of ['f-stars', 'f-flag', 'f-tag', 'f-person']) $(f).onchange = () =
 
 function drawGrid() {
   const g = $('grid');
+  const had = new Map();   // small pictures already loaded stay as they are (no flicker when the list is drawn again)
+  for (const im of g.querySelectorAll('img')) had.set(im.getAttribute('src'), im);
   g.textContent = '';
   items = roll.pictures.filter(passes);
   $('nopics').hidden = !!items.length;
@@ -177,9 +179,9 @@ function drawGrid() {
     tick.setAttribute('aria-label', 'Tick ' + p.name);
     tick.onclick = ev => { ev.stopPropagation(); tickRange(i, tick.checked, ev.shiftKey); };
     b.appendChild(tick);
-    const ph = el('span', 'ph'), img = el('img');
-    img.loading = 'lazy'; img.alt = p.name;
-    img.src = '/library/small.png?' + q({key: p.key, file: p.file, v: p.v, e: esig(p)});
+    const src = '/library/small.png?' + q({key: p.key, file: p.file, v: p.v, e: esig(p)});
+    const ph = el('span', 'ph'), img = had.get(src) || el('img');
+    if (!had.delete(src)) { img.loading = 'lazy'; img.alt = p.name; img.src = src; }
     ph.appendChild(img); b.appendChild(ph);
     b.appendChild(el('span', 'cap', p.caption || p.name));
     const rate = el('span', 'rate', starText(p.stars));
@@ -264,7 +266,7 @@ async function refresh() {
     if (r.ok) roll = {key: null, pictures: r.pictures, search: true};
   } else if (roll) {
     const r = await getJSON('/api/library/roll?' + q({key: roll.key}));
-    if (r.ok) { for (const p of r.pictures) p.key = roll.key; roll = r; }
+    if (r.ok) { for (const p of r.pictures) p.key = roll.key; roll = r; $('rpath').textContent = r.path + ' · ' + r.pictures.length + ' picture' + (r.pictures.length === 1 ? '' : 's'); }
   }
   drawRollDate();
   fillFilters(roll.pictures);
@@ -277,6 +279,45 @@ async function refresh() {
     if (i >= 0) { at = i; drawViewerMarks(); drawOrig(); drawStrip(); }
   }
 }
+
+// ---------------------------------------------------------------- pictures saved while this page is open
+// (a scan under way): every few seconds the app is asked whether anything was saved; when it was, the
+// lists are loaded again. Not in the middle of a crop, a pick, a window or a field being typed in: then
+// it waits for the next look. A new picture shows a few seconds after it is saved.
+let liveMark = '', liveSeen = '', liveBusy = false;
+const picSig = ps => ps.map(p => p.file + ':' + p.v + ':' + p.bytes).join('|');
+function handsFull() {
+  if (cropping || picking || drag || !$('rescanview').hidden || document.querySelector('dialog[open]')) return true;
+  const a = document.activeElement;
+  return !!a && (a.tagName === 'SELECT' || (/^(INPUT|TEXTAREA)$/.test(a.tagName) && a.type !== 'checkbox' && !!a.closest('#viewer, #actions')));
+}
+async function watch() {
+  if (document.hidden || liveBusy) return;
+  liveBusy = true;
+  try {
+    const open = searching == null && roll && roll.key != null ? roll.key : null;
+    const r = await getJSON('/api/library/changes' + (open != null ? '?' + q({key: open}) : ''));
+    if (!r.ok || r.mark === liveMark) return;
+    if (r.mark !== liveSeen) { liveSeen = r.mark; return; }   // the same twice running: nothing is half written
+    if (open != null) {
+      const now = await getJSON('/api/library/roll?' + q({key: open}));
+      if (!roll || roll.key !== open || searching != null) return;   // another folder was opened meanwhile
+      if (now.ok && picSig(now.pictures) !== picSig(roll.pictures)) {
+        if (handsFull()) return;
+        await refresh();
+        liveMark = r.mark;
+        return;
+      }
+    }
+    if (handsFull()) return;
+    await loadRolls();
+    liveMark = r.mark;
+  } catch (e) { /* the app is busy or gone: the next look tells */ }
+  finally { liveBusy = false; }
+}
+setInterval(watch, 2000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) watch(); });
+
 $('a-pick').onclick = () => edit(tickedPics(), {flag: 'pick'});
 $('a-reject').onclick = () => edit(tickedPics(), {flag: 'reject'});
 $('a-unflag').onclick = () => edit(tickedPics(), {flag: null});
