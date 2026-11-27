@@ -31,7 +31,7 @@ const FORMAT_NAMES = {'135': '35 mm', half: 'Half frame', IX240: 'APS (IX240)', 
 const keys = ['film', 'format', 'preview_dpi', 'invert_preview', 'rotate180', 'focus_mode', 'focus_position', 'exposure_mode',
   'white_balance', 'dpi', 'samples', 'clean', 'negatives', 'archive', 'outdir', 'basename', 'digits', 'start', 'photo_date',
   'colour_space', 'name_date', 'tone', 'stop_on_errors', 'eject_after', 'scan_log', 'auto_thumbnail', 'dust_method', 'grain',
-  'restore', 'notify_mac', 'notify_shortcut', 'notify_ntfy', 'multi_exposure', 'crop_scan', 'auto_crop', 'use_roll', 'overwrite', 'frame_auto', 'show_frame_offset', 'auto_crop_trim', 'auto_crop_sides', 'notify_on', 'log_days', 'archive_default', 'auto_crop_learn', 'crop_learn_delete_after', 'auto_turn', 'auto_turn_learn', 'preview_af', 'preview_ae', 'show_rotate180', 'auto_preview', 'superfine'];
+  'restore', 'notify_mac', 'notify_shortcut', 'notify_ntfy', 'multi_exposure', 'crop_scan', 'auto_crop', 'use_roll', 'overwrite', 'frame_auto', 'show_frame_offset', 'auto_crop_trim', 'auto_crop_sides', 'notify_on', 'log_days', 'appearance', 'archive_default', 'auto_crop_learn', 'crop_learn_delete_after', 'auto_turn', 'auto_turn_learn', 'preview_af', 'preview_ae', 'show_rotate180', 'auto_preview', 'superfine'];
 keys.forEach(k => { const e = $('s-' + k); e.addEventListener('change', () => api('/api/settings', {[k]: e.type === 'checkbox' ? e.checked : e.value})); });
 
 // ---------------------------------------------------------------- the bar: scanner and main actions
@@ -199,6 +199,8 @@ async function shortcutNames() {
   } catch (e) { /* not a Mac, or Shortcuts is not there: the field still takes a typed name */ }
 }
 $('s-notify_shortcut').addEventListener('focus', shortcutNames);
+// Appearance is shown at once (theme.js), on this page and on the page a Settings window sits in
+$('s-appearance').addEventListener('change', () => { if (window.CoolscanAppearance) CoolscanAppearance.set($('s-appearance').value); });
 // the x in a text setting empties it and saves that; it shows only while there is something to clear
 function drawClears() { for (const b of document.querySelectorAll('button[data-clear]')) b.hidden = !$(b.dataset.clear).value; }
 for (const b of document.querySelectorAll('button[data-clear]')) {

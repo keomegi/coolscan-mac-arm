@@ -39,6 +39,7 @@ PAGES = {
     "page_export.js": ((), {}, None),
     "page_camera.js": ((), {}, None),
     "page_live.js": ((), {}, None),
+    "page_appearance.js": ((), {}, None),
     "page_auto_crop.js": ((), {"COOLSCAN_DEMO_BORDERS": "1"}, None),
     # already failing before the folders were moved (waits for 4 results that do not come); left to fix in test mode
     "page_test_mode.js": (("--test",), {}, [needs_testmode, pytest.mark.xfail(reason="failed before the move too", strict=False)]),

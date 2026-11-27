@@ -42,6 +42,7 @@ def default_settings():
         "preview_af": True, "preview_ae": True,  # Preview scan: autofocus / meter each frame (off = quicker, may be soft or off in exposure)
         "notify_on": False,  # messages when a strip is done (needs extras/notify.py); off = none of the ways below is used
         "notify_mac": False, "notify_shortcut": "", "notify_ntfy": "",
+        "appearance": "system",  # the pages and the Mac app window: "system" (as the Mac is set), "light" or "dark"
         "log_days": 30,  # the app log and driver notes in logs/ older than this are deleted; 0 = keep them all
         "roll": "", "use_roll": True,  # False: save straight into the folder, no roll folder or _R part
         "overwrite": False,  # a typed Next number may overwrite pictures already there (the page asks first)
@@ -136,6 +137,8 @@ class SettingsMixin:
         for k, v in saved.items():
             if k in self.settings and type(v) is type(self.settings[k]):
                 self.settings[k] = v
+        if self.settings["appearance"] not in ("system", "light", "dark"):
+            self.settings["appearance"] = "system"
         # the Nikon ICE helper is no longer a choice: what pointed to it uses IR Clean
         if self.settings["dust_method"] not in ("builtin", "pass"):
             self.settings["dust_method"] = "builtin"

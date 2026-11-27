@@ -1,6 +1,6 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Coolscan</title>
-<link rel="stylesheet" href="/style.css"></head><body class="main">
+<link rel="stylesheet" href="/style.css"><script src="/theme.js"></script></head><body class="main">
 <header id="bar">
 <div class="brand"><h1>Coolscan</h1><nav class="pages" aria-label="Pages"><a href="/" aria-current="page">Scan</a><a href="/library" title="Browse the pictures you have scanned, roll by roll">Scanned pictures</a><a href="/develop" title="Make pictures again from their RAW files, without scanning">Re-develop</a></nav></div>
 <div class="quiet" id="scanpill" role="group" aria-label="Scanner and film">
@@ -321,6 +321,12 @@
 <li><b>Send to my phone (ntfy)</b>: install the free ntfy app on your phone and subscribe to a topic with a name nobody would guess (anyone who knows the name can read it). Type the same name here. The notification goes through the public ntfy.sh server, so it leaves out your film notes.</li>
 </ul>
 </div>
+</section>
+<section class="settab" data-tab="Appearance">
+<div class="sub">Light or dark</div>
+<p class="what">How the app looks, on every page.</p>
+<label class="row"><span>Appearance</span><select id="s-appearance"><option value="system">Use system (as the Mac is set)</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+<p class="help">Use system follows the Mac: System Settings › Appearance. Light and Dark keep the app that way whatever the Mac is set to. In the Mac app the window's title bar follows too (needs the app built since 2026-11-27: <code>bash mac/build_app.sh</code>).</p>
 </section>
 <section class="settab" data-tab="Logs">
 <div class="sub">Logs and cache</div>

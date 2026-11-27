@@ -26,7 +26,8 @@ PAGE_FILES = {"/": ("index.html", "text/html; charset=utf-8"), "/style.css": ("s
               "/develop.js": ("develop.js", "text/javascript; charset=utf-8"),
               "/library": ("library.html", "text/html; charset=utf-8"),
               "/library.js": ("library.js", "text/javascript; charset=utf-8"),
-              "/export.js": ("export.js", "text/javascript; charset=utf-8")}
+              "/export.js": ("export.js", "text/javascript; charset=utf-8"),
+              "/theme.js": ("theme.js", "text/javascript; charset=utf-8")}
 def choose_folder(start, prompt="Save scans in:"):
     """The Mac's own folder picker (Finder's "Choose a folder"). {"ok", "path"} or {"ok": False, ...}."""
     import subprocess
@@ -416,6 +417,8 @@ def make_handler(app):
                 for k, v in body.items():
                     if k in ("roll", "film_description", "film_camera", "rolls", "presets", "film_profile", "film_profiles", "test_runs", "ir", "strip_turn_rolls"):
                         continue  # these have their own buttons, which also look after the folder
+                    if k == "appearance" and v not in ("system", "light", "dark"):
+                        continue
                     if k in app.settings:
                         old = app.settings[k]
                         if isinstance(old, bool):

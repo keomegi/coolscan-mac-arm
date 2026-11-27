@@ -11,7 +11,7 @@
 import Cocoa
 import WebKit
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
     var window: NSWindow!
     var webView: WKWebView!
     var server: Process?
@@ -42,8 +42,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         return URL(fileURLWithPath: path, isDirectory: true)
     }
 
+    // Settings > Appearance: the page says "light", "dark" or "system"; the window and its title bar follow.
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.name == "appearance", let mode = message.body as? String else { return }
+        switch mode {
+        case "light": NSApp.appearance = NSAppearance(named: .aqua)
+        case "dark": NSApp.appearance = NSAppearance(named: .darkAqua)
+        default: NSApp.appearance = nil   // as the Mac is set
+        }
+    }
+
     func buildWindow() {
         let config = WKWebViewConfiguration()
+        config.userContentController.add(self, name: "appearance")   // Settings > Appearance (web/theme.js)
         config.websiteDataStore = .default()   // keeps the page's own small settings between runs
         webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = self
