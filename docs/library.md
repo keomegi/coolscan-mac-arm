@@ -8,6 +8,16 @@ The page asks the app every two seconds whether anything was saved and loads its
 then. It holds off while you crop, pick the film base, have a window open or type in a field, and
 catches up when you are done. Ticks, filters and the picture on show stay as they are.
 
+## The order of the rolls
+
+The list on the left starts with the roll scanned last. The Sort box over it changes that: Newest
+first, Oldest first, Roll number (Roll 001 up, then other folders by name) or Name. The choice is
+remembered. Newest and oldest go by the day a roll was last scanned, read from the scan date in its
+file names (a file's own time changes whenever tags or dates are written into it); a folder whose
+names carry no date goes by the time of its files. Rolls scanned on the same day go by their
+number. Loose pictures stay on top. With nothing else asked for, the page opens the roll scanned
+last (or the one being scanned into).
+
 ## Library: crop and turn without changing the files
 
 In the Library (http://127.0.0.1:8765/library), crop and turn work like Lightroom: **the picture

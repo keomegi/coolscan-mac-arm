@@ -344,7 +344,12 @@ class LibraryMixin:
                 pass
         allm = self._lib_marks(folder)["pictures"].values()
         rescan = sum(1 for m in allm if m.get("rescan"))
-        return {"key": key, "name": name, "count": len(stems), "raw": raw.is_dir() and bool(_tifs(raw)), "rescan": rescan,
+        # when the roll was last scanned, for the order of the list: the scan date in the file names
+        # (a file's own time changes whenever tags or dates are written into it), else the files' time
+        days = [d for d in (m.group(1) for m in (re.search(r"(?:^|_)((?:19|20)\d{6})_\d", n) for n in stems) if m) if "01" <= d[4:6] <= "12" and "01" <= d[6:8] <= "31"]
+        scanned = max(days) if days else None
+        scanned = f"{scanned[:4]}-{scanned[4:6]}-{scanned[6:]}" if scanned else (time.strftime("%Y-%m-%d", time.localtime(max(times))) if times else None)
+        return {"key": key, "name": name, "scanned": scanned, "number": self._roll_number(name) if re.match(r"Roll \d+", name) else None, "count": len(stems), "raw": raw.is_dir() and bool(_tifs(raw)), "rescan": rescan,
                 "description": desc.split("\n", 1)[0][:160],
                 "first": time.strftime("%Y-%m-%d", time.localtime(min(times))) if times else None,
                 "last": time.strftime("%Y-%m-%d", time.localtime(max(times))) if times else None,

@@ -17,7 +17,8 @@ Esc or the button folds it again, and the app remembers which way you left it. W
 goes wrong (a frame failed, dust removal failed, the scanner was lost) the line turns red and
 the Activity button shows a red count of problems you have not seen yet; the count goes when
 you open the list. While something runs, the same line shows the progress ("Scanning frame 4
-(2 of 2) · 60%") and the times, Stop becomes available, and the frame being scanned gets a green
+(2 of 2) · saving as 20261128_005_R001.tif · 60%": the name the frame's files get, in RAW/ and
+Positive/ in Archive mode) and the times, Stop becomes available, and the frame being scanned gets a green
 edge and a "Scanning…" mark among the small pictures.
 
 On the right are the film and the picture:

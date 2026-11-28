@@ -1,6 +1,6 @@
 """Batch A: the driver's pass notes and scan times, no needless lens move, strips and selection,
 going back to a roll."""
-import sys, os, json, time, tempfile, pathlib
+import sys, os, re, json, time, tempfile, pathlib
 sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__)))
 import numpy as np
 import cs_next as cs
@@ -64,6 +64,7 @@ app._scan_one = scan_one
 app.scan([0, 1, 2])
 done = logged(app, " done in ")
 check("each frame says how long it took, with scanning and dust removal apart", len(done) == 3 and all("scanning" in l and "dust removal" in l for l in done), "; ".join(done))
+check("the page gets the name of the file being saved, frame by frame", all(re.fullmatch(rf"\d{{8}}_{n:03d}_R001\.tif", s.get("name", "")) for n, s in zip((1, 2, 3), seen)) and len(seen) == 3 and "name" not in app.state()["timing"], str([s.get("name") for s in seen]))
 waited = logged(app, "had to wait")
 check("each frame says whether the scanner had to wait", len(waited) == 3 and "never had to wait" in waited[0] and "never had to wait" in waited[1], "; ".join(waited))
 check("a wait of 1.7 s is called what it is", "wait 1.7 s" in waited[2] and "stops and starts" in waited[2], waited[2])

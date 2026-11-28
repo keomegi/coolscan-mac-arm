@@ -51,12 +51,39 @@ function remember() {
 }
 
 // ---------------------------------------------------------------- folders
+// The order of the list (the Sort box over it, remembered): newest first unless chosen otherwise.
+// Newest and oldest go by the day a roll was last scanned, rolls of one day by their number; folders
+// without a day come last. "Roll number" is the app's own order: Roll 001 up, then other folders by
+// name. Loose pictures stay on top.
+let rollSort = 'newest';
+try { rollSort = localStorage.getItem('coolscan-roll-sort') || 'newest'; } catch (e) { /* no storage */ }
+if (!['newest', 'oldest', 'number', 'name'].includes(rollSort)) rollSort = 'newest';
+function sortRolls(list, how = rollSort) {
+  const loose = list.filter(it => it.loose), rest = list.filter(it => !it.loose);
+  const byName = (a, b) => a.name.localeCompare(b.name, undefined, {numeric: true, sensitivity: 'base'});
+  if (how === 'name') rest.sort(byName);
+  else if (how !== 'number') {
+    const way = how === 'oldest' ? 1 : -1;
+    rest.sort((a, b) => !a.scanned !== !b.scanned ? (a.scanned ? -1 : 1)
+      : a.scanned !== b.scanned ? (a.scanned < b.scanned ? -1 : 1) * way
+      : (a.number != null && b.number != null && a.number !== b.number) ? (a.number - b.number) * way : byName(a, b));
+  }
+  return [...loose, ...rest];
+}
+// the roll opened when none is asked for: the one scanned last, whatever the order of the list
+const newestRoll = () => sortRolls(rolls, 'newest').find(it => !it.loose) || rolls[0] || {};
+$('rollsort').value = rollSort;
+$('rollsort').onchange = () => {
+  rollSort = $('rollsort').value;
+  try { localStorage.setItem('coolscan-roll-sort', rollSort); } catch (e) { /* not kept */ }
+  loadRolls();
+};
 async function loadRolls() {
   let r;
   try { r = await getJSON('/api/library/rolls'); }
   catch (e) { $('status').textContent = 'The app has stopped. Open it again.'; return; }
   if (r.error === 'not found') { $('status').textContent = 'The app is older than this page. Quit it and open it again.'; return; }
-  rolls = r.rolls || [];
+  rolls = sortRolls(r.rolls || []);
   $('base').textContent = r.base || '';
   $('status').textContent = rolls.length + ' roll' + (rolls.length === 1 ? '' : 's');
   $('norolls').hidden = !!rolls.length;
@@ -122,7 +149,7 @@ $('search').addEventListener('input', () => { clearTimeout(searchTimer); searchT
 $('search').addEventListener('keydown', ev => { if (ev.key === 'Enter') { clearTimeout(searchTimer); runSearch($('search').value); } });
 async function runSearch(text, pic, key) {
   text = text.trim();
-  if (!text) { if (searching != null) { searching = null; if (roll && roll.key != null) openRoll(roll.key); else if (rolls.length) openRoll(rolls[rolls.length - 1].key); } return; }
+  if (!text) { if (searching != null) { searching = null; if (roll && roll.key != null) openRoll(roll.key); else if (rolls.length) openRoll(newestRoll().key); } return; }
   await saveDesc(true);
   const r = await getJSON('/api/library/search?' + q({q: text}));
   if (!r.ok) return;
@@ -1402,7 +1429,7 @@ window.addEventListener('beforeunload', () => { saveDesc(true); });
   await loadRolls();
   const w = where();
   if (w.q) { $('search').value = w.q; return runSearch(w.q, w.pic, w.roll); }
-  const key = w.roll != null && rolls.some(r => r.key === w.roll) ? w.roll : (rolls.find(r => r.current) || rolls[rolls.length - 1] || {}).key;
+  const key = w.roll != null && rolls.some(r => r.key === w.roll) ? w.roll : (rolls.find(r => r.current) || newestRoll()).key;
   if (key != null) openRoll(key, w.pic);
 })();
 

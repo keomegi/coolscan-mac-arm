@@ -1034,7 +1034,7 @@ function render(force) {
     const pct = p ? (p.total ? Math.round(100 * p.done / p.total) : 0) + '%' : '', job = S.job;
     const phase = p && p.phase && !['scan', 'preview', 'thumbnail'].includes(p.phase) && p.phase !== job ? p.phase + ' ' : '';
     $('progtxt').textContent = job === 'scan' && tm.frame
-      ? 'Scanning frame ' + tm.frame + ' (' + Math.min(tm.done + 1, tm.of) + ' of ' + tm.of + ')' + (p ? ' · ' + phase + pct : '')
+      ? 'Scanning frame ' + tm.frame + ' (' + Math.min(tm.done + 1, tm.of) + ' of ' + tm.of + ')' + (tm.name ? ' · saving as ' + tm.name : '') + (p ? ' · ' + phase + pct : '')
       : (JOBS[job] || (job[0].toUpperCase() + job.slice(1))) + (p ? ' · ' + phase + pct : '…');
     let tt = '';
     if (tm.strip_started) {

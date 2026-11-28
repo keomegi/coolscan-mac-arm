@@ -13,6 +13,8 @@ main.lib{flex:1;min-height:0;display:grid;grid-template-columns:280px minmax(0,1
 #rolllist button:hover{background:color-mix(in srgb,var(--acc) 7%,transparent)}
 #rolllist button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 #rolllist button[aria-current=true]{background:color-mix(in srgb,var(--acc) 15%,transparent);border-left-color:var(--acc)}
+#rollsortrow{display:flex;align-items:center;gap:8px;margin:0 14px 8px;font-size:12px;color:var(--ink2)}
+#rollsort{flex:1;min-width:0;height:26px;border:1px solid var(--line);border-radius:6px;background:var(--field);color:var(--ink);font:inherit;font-size:12px}
 #rolllist .rname{font-weight:600;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #rolllist .rsub,#rolllist .rdesc{display:block;font-size:12px;color:var(--ink2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #rolllist .rtag{font-size:11px;color:var(--acc);margin-left:6px;font-weight:500}
@@ -232,6 +234,8 @@ table.clr th:first-child,table.clr td:first-child{padding-left:0}
 <nav id="rolls" aria-label="Folders">
 <div class="base" id="base"></div>
 <input type="search" id="search" placeholder="Search all rolls: person, tag, caption, 1988…" aria-label="Search all rolls">
+<label id="rollsortrow" title="The order of the rolls in this list. Newest and oldest go by the day a roll was last scanned">Sort <select id="rollsort" aria-label="Order of the rolls">
+<option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="number">Roll number</option><option value="name">Name</option></select></label>
 <ul id="rolllist"></ul>
 <p class="hint" id="norolls" hidden style="padding:0 14px"></p>
 </nav>

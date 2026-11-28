@@ -179,7 +179,7 @@ class ScanMixin:
                 log(f"Frame {i + 1} started {time.strftime('%H:%M:%S')}")
                 frame_started = time.time()
                 self.frame_times = {}
-                self.timing.update(frame=i + 1, frame_started=frame_started)
+                self.timing.update(frame=i + 1, frame_started=frame_started, name=stem + ".tif")   # the name is shown while the frame is scanned
                 sig = self.scan_signature(i)   # what it is scanned with: asked about if scanned the same again
                 try:
                     self._scan_one_as_set(s, d, i, n, stem, job, saved)   # with the frame's own settings, if it has any
