@@ -256,6 +256,24 @@ check("Strip takes the new frames as its own (count and all), and keeps the driv
 s.shift[1] = 10
 check("they can be nudged like any others", s.windows(False)[1][0] - new[1][0] == round(0.10 * (new[1][2] - new[1][0])))
 
+print("G frames a few percent off their pictures (negatives): moved to the middle between the gaps")
+from coolscan_app.scanner.strip import recentre_frames
+d, spans = strip(gap=60000, offset=0.06)
+new, note = recentre_frames(d)
+check("frames 6% late are put on their pictures", new is not None and max(errors(d, spans, new)) <= 3.5, note + f" max {max(errors(d, spans, new)) if new else '-'}")
+check("they keep their length", new is not None and all(a[2] - a[0] == b[2] - b[0] for a, b in zip(new, d.frames)))
+d, spans = strip(gap=60000, offset=0.01)
+check("frames 1% off are left alone", recentre_frames(d)[0] is None)
+d, spans = strip(gap=300, slide=True, offset=-0.07)
+new, note = recentre_frames(d)
+check("slides 7% early: the same from the dark gaps", new is not None and max(errors(d, spans, new)) <= 3.5, note)
+d, spans = strip(gap=0, gapw=0, offset=0.06)
+check("no gaps to see: nothing moves", recentre_frames(d)[0] is None)
+d, spans = strip(gap=60000, offset=0.06)
+s = Strip(d)
+note = s.rebuild()
+check("Strip takes the moved frames as its own and says which", s.found != s.driver_found and s.state(0, False)["recentred"] and "sat off the picture" in note, note)
+
 print()
 print(f"{len(bad)} FAILED" if bad else "all passed")
 sys.exit(1 if bad else 0)

@@ -360,3 +360,7 @@ you choose otherwise under "Negatives as".
 ## Frames the scanner puts on top of one another
 
 On some strips (seen on ORWOCHROM slides starting with a cut-off picture) the scanner's own frame finding gives two frames on the same picture, others a third of a frame off, and none for the last picture. When two of the scanner's frames share more than a tenth of a frame, the app finds the gaps between the pictures in the thumbnail itself (the dark bands between slides, the clear ones between negatives; a gap it cannot see beside a dark picture is put where the spacing says) and lays the frames out again, one per picture. The number of frames can change. The log says so. Frames that do not overlap are left as the scanner gave them. The frame position arrows (Settings, Frame positions) move 1% of a frame with ◀ ▶ and 10% with ◀◀ ▶▶, up to a whole frame.
+
+## Frames a little off their pictures
+
+Seen on negatives (FUJI S-400): the scanner's frames did not overlap, but one ended before its picture and another started 6% late. After the thumbnail pass the app finds the gaps (clear between negatives, dark between slides; at least three on one even spacing) and moves a frame to the middle between the gaps beside its picture when it sits between 2.5% and 20% of a frame off and a gap right beside it was really seen. The frame keeps its length. The log names the frames and how far they moved. Strips with no clear gaps are left as the scanner gave them.

@@ -724,6 +724,7 @@ function drawFramePos(t, busy) {
   if (posAll) words = w.strip_shift ? 'All frames ' + side(w.strip_shift, w.strip_moved) : 'All frames: not moved';
   else words = 'Frame ' + (cur + 1) + ': ' + [w.shift ? side(w.shift, w.moved) : 'not moved',
       w.fitted ? 'placed on the gaps' : w.realigned ? 'moved off the gap onto its own picture'
+      : w.recentred ? 'put in the middle between the gaps (the scanner had it a little off)'
       : w.rebuilt ? 'laid out again from the gaps (the scanner\'s frames overlapped)' : '',
       w.strip_shift ? 'all frames ' + side(w.strip_shift, w.strip_moved) : ''].filter(Boolean).join(' · ');
   const said = posSaid && Date.now() < posSaidUntil;

@@ -36,6 +36,7 @@ class Strip:
         self.driver_found = list(self.found)   # as the driver gave them, whatever happens to `found`
         self.rebuilt = False          # the driver's frames overlapped: laid out again from the gaps
         self.rebuild_note = ""
+        self.recentred = set()        # frames that sat a little off their picture: moved between the gaps
 
     def __getattr__(self, name):      # thumbnail, column_addresses, base_density, ... as the driver gave them
         return getattr(self._raw, name)
@@ -50,7 +51,15 @@ class Strip:
             self.realigned = self.fitted = None
             self.realign_tried = False
             self.shift = {}
-        return note if new else ""
+        note = note if new else ""
+        moved, note2 = recentre_frames(self, self.found)
+        if moved:
+            self.recentred = {i for i, (a, b) in enumerate(zip(self.found, moved)) if a != b}
+            self.found, self.frames = list(moved), list(moved)
+            self.realigned = self.fitted = None
+            self.realign_tried = False
+            self.rebuild_note = "; ".join(n for n in (note, note2) if n)
+        return "; ".join(n for n in (note, note2 if moved else "") if n)
 
     def placed(self, realign=True):
         """The driver's windows, with the ones it put across a gap moved onto their own picture."""
@@ -79,7 +88,7 @@ class Strip:
         base = self.placed(realign)
         fitted = bool(fit and self.fitted and self.fitted[i] != base[i])
         realigned = bool(realign and self.realigned and self.realigned[i] != self.found[i])
-        return {"shift": n, "fitted": fitted, "realigned": realigned, "rebuilt": self.rebuilt,
+        return {"shift": n, "fitted": fitted, "realigned": realigned, "rebuilt": self.rebuilt, "recentred": i in self.recentred,
                 "moved": round(n * NUDGE * 100),
                 "strip_shift": self.strip_shift, "strip_moved": round(self.strip_shift * NUDGE * 100)}
 
@@ -594,3 +603,75 @@ def rebuild_frames(d, frames=None):
     count = f"{now} frames instead of {was}" if now != was else f"{now} frames"
     return new, (f"the scanner's frames overlapped one another, so the frames were laid out again from the "
                  f"gaps between the pictures: {count}")
+
+
+# -- frames a few percent off their pictures: put in the middle between the gaps ------------------------
+# Seen on negatives (FUJI S-400): the driver's frames do not overlap much, but one ends before its
+# picture does and another starts 6% late, so each shows a slice of its neighbour.
+
+OFF_LEAST = 0.025       # a frame less than this share of its length off the middle of its picture stays
+OFF_MOST = 0.2          # one further off than this is not a small slip: left to the other rules
+GAPS_AGREE = 0.03       # the two gaps beside a picture must put its middle within this share of a frame
+
+
+def recentre_frames(d, frames=None):
+    """Frames that sit a little off their pictures, moved to the middle between the gaps beside them.
+
+    The gaps are taken from the thumbnail as either the clear bands between negatives or the dark ones
+    between slides, whichever lie on the better even spacing (at least three of them). A frame moves
+    only when a gap right beside its picture was really seen (both, when both were seen, must agree),
+    by between 2.5% and 20% of its length; it keeps its length. Returns (frames, note) or (None, "")."""
+    found = [tuple(int(v) for v in f) for f in (frames if frames is not None else d.frames)]
+    cols = list(getattr(d, "column_addresses", None) or [])
+    thumb = getattr(d, "thumbnail", None)
+    if thumb is None or len(cols) < 8 or len(found) < 2:
+        return None, ""
+    m, even = _levels(thumb)
+    ncols = len(m)
+    if ncols != len(cols):
+        return None, ""
+    at = np.arange(ncols)
+
+    def col(address):                            # a scanner address as a column (between two when it is)
+        return float(np.interp(address, cols, at))
+
+    spans = [(col(f[0]), col(f[2])) for f in found]
+    length = float(np.median([b - a for a, b in spans]))
+    if length < 8:
+        return None, ""
+    best = None
+    for runs in (_gap_runs(m, even, length), _dark_dips(m, length)):
+        runs = [r for r in runs if r[0] > 0.04 * length and r[1] < ncols - 0.04 * length]   # not the strip's own ends
+        g = _grid(runs, length)
+        if g is not None and len(g[2]) >= 3 and (best is None or len(g[2]) > len(best[2])):
+            best = g
+    if best is None:
+        return None, ""
+    pitch, anchor, seen = best
+    mids = {n: (a + b) / 2 for n, (a, b) in seen.items()}
+    steps = [mids[n + 1] - mids[n] for n in mids if n + 1 in mids]
+    if steps:
+        pitch = float(np.median(steps))
+    new, moved, cells = list(found), [], {}
+    for i, (c0, c1) in enumerate(spans):
+        centre = (c0 + c1) / 2
+        n = int(np.floor((centre - anchor) / pitch))          # the picture between gap n and gap n + 1
+        guesses = ([mids[n] + pitch / 2] if n in mids else []) + ([mids[n + 1] - pitch / 2] if n + 1 in mids else [])
+        if not guesses or max(guesses) - min(guesses) > GAPS_AGREE * length:
+            continue
+        cells.setdefault(n, []).append(i)
+        off = float(np.mean(guesses)) - centre
+        if not OFF_LEAST * length < abs(off) <= OFF_MOST * length:
+            continue
+        f = found[i]
+        move = int(round(off * (f[2] - f[0]) / (c1 - c0)))
+        move = max(cols[0] - f[0], min(cols[-1] - f[2], move))
+        if move:
+            new[i] = (f[0] + move, f[1], f[2] + move, f[3])
+            moved.append((i, off / length))
+    moved = [(i, s) for i, s in moved if not any(len(v) > 1 and i in v for v in cells.values())]   # two frames on one picture: not this rule's
+    if not moved:
+        return None, ""
+    new = [new[i] if any(i == k for k, _ in moved) else found[i] for i in range(len(found))]
+    words = ", ".join(f"{i + 1} ({s:+.0%})" for i, s in moved)
+    return new, (f"frame{'s' if len(moved) > 1 else ''} {words} sat off the picture: moved to the middle between the gaps")
