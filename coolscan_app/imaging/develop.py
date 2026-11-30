@@ -29,6 +29,12 @@ from .files import EARLIER_FOLDER, encode_png, finished_dir, finished_dirs, read
 from ..rolls import COLOUR_FILE
 from . import filmfix
 
+def tidy_edit_crop(m):
+    """The crop a picture has in Scanned pictures (its entry in the roll's list), or None."""
+    e = (m or {}).get("edit")
+    return e.get("crop") if isinstance(e, dict) else None
+
+
 ROLL_FILM = "@roll"   # in how["film_profile"]: the roll's film correction, as set in Scanned pictures
 
 DEVELOP_FOLDER = "Re-developed"
@@ -69,7 +75,7 @@ def _tidy_rect(rect):
 
 
 class DevelopMixin:
-    DEV_REPLACE = True   # re-developed pictures go into Scanned pictures unless the tick is taken off (D, 30 November 2026)
+    DEV_REPLACE = True   # re-developed pictures always go into Scanned pictures, in place of the finished ones (D, 30 November 2026); the page has no switch for it
 
     def _dev_reset(self):
         self.dev = {
@@ -595,6 +601,14 @@ class DevelopMixin:
             return False
         roll = raw_dir.parent
         target = next((f / name for f in finished_dirs(roll) + [roll] if (f / name).is_file()), None)
+        was_taken, was_size = "", None
+        if target is not None:   # what the picture being replaced says about itself: the new one keeps it
+            try:
+                was_taken = self._lib_taken(target) if hasattr(self, "_lib_taken") else ""
+                i = read_tiff_info(target)
+                was_size = (i["cols"], i["rows"])
+            except Exception:  # noqa: BLE001 - a file that cannot be read is still replaced, and kept
+                pass
         try:
             if target is None:
                 target = finished_dir(roll) / name          # a frame that had only its RAW file
@@ -618,9 +632,21 @@ class DevelopMixin:
         rel = str(target.relative_to(roll)).replace(os.sep, "/")
         if hasattr(self, "_lib_write_file"):
             try:   # the stars, tags, caption and date kept in Scanned pictures go into the new file too
-                m = self._lib_marks(roll)["pictures"].get(rel)
-                if m:
-                    self._lib_write_file(roll, rel, m)
+                # the crop and turn set in Scanned pictures are kept in the roll's list under the picture's
+                # name, which has not changed: they stay exactly as set
+                m = self._lib_marks(roll)["pictures"].get(rel) or {}
+                taken = None
+                if was_taken:
+                    import datetime
+                    taken = datetime.datetime.strptime(was_taken, "%Y-%m-%d %H:%M:%S")
+                if m or taken:
+                    self._lib_write_file(roll, rel, m, taken=taken)
+                if tidy_edit_crop(m) and was_size:
+                    i = read_tiff_info(target)
+                    if (i["cols"], i["rows"]) != was_size:
+                        log(f"{name}: the new picture is {i['cols']}x{i['rows']} px, the one before was {was_size[0]}x{was_size[1]}: "
+                            f"its crop in Scanned pictures is kept, but was set on the earlier shape")
+                        self.say(f"re-develop: {rel} has another shape than before (a crop or turn on this page); check its crop in Scanned pictures")
             except Exception as e:  # noqa: BLE001 - the picture is in place; only its marks are missing in the file
                 log(f"{name}: in place, but its tags could not be written into the file ({e})")
         log(f"{name}: now {rel}" + (f"; the one before is {EARLIER_FOLDER}/{out.name}/{kept.name}" if kept else ""))

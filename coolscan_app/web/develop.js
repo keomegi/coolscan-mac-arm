@@ -106,17 +106,15 @@ function fillForm() {
   const kodachrome = D.how.film === 'kodachrome' || (!D.how.film && (D.files || []).some(f => f.film === 'kodachrome'));
   $('kchint').hidden = !(D.how.clean && kodachrome);
   $('extras').checked = D.extras;
-  $('replacerow').hidden = $('replacehint').hidden = D.replace === undefined; $('replace').checked = !!D.replace;
   const words = id => { const e = $(id), o = e.options[e.selectedIndex]; return o ? o.textContent : ''; };
   $('dsum-files').textContent = D.folder ? D.folder.replace(/\/+$/, '').split('/').slice(-2).join(' / ') : 'none chosen';
   $('dsum-how').textContent = [words('h-film'), D.how.clean ? 'dust removed' : 'no dust removal'].join(' · ');
-  $('dsum-save').textContent = D.replace ? 'into Scanned pictures, old ones kept' : D.extras ? 'with the in-between steps' : 'a new folder each run';
+  $('dsum-save').textContent = 'into Scanned pictures, old ones kept' + (D.extras ? ', with the in-between steps' : '');
 }
 for (const k of ['film', 'film_profile', 'tone', 'colour_space', 'restore', 'grain', 'dust_method'])
   $('h-' + k).onchange = () => set({how: {[k]: ['restore', 'grain'].includes(k) ? +$('h-' + k).value : $('h-' + k).value}});
 $('h-clean').onchange = () => set({how: {clean: $('h-clean').checked}});
 $('extras').onchange = () => set({extras: $('extras').checked});
-$('replace').onchange = () => set({replace: $('replace').checked});
 
 // ---------------------------------------------------------------- 3. look
 $('b-left').onclick = () => set({frame: {name: dev().current, turns: (curFrame().turns + 1) % 4}});

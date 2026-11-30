@@ -106,9 +106,7 @@ body.cropping #over{cursor:cell}
 </div></details>
 <details class="card" id="d-save" open><summary>Save<span class="sum" id="dsum-save"></span></summary><div class="body">
 <label class="tickrow"><input type="checkbox" id="extras"><span>Also save the in-between steps, to compare them: the file with the dust removed as scanned (not inverted), and the finished picture without dust removal</span></label>
-<label class="tickrow" id="replacerow" hidden><input type="checkbox" id="replace"><span>Put the new pictures in Scanned pictures, in place of the finished ones</span></label>
-<p class="hint" id="replacehint" hidden>On unless you untick it. Each new picture takes the finished picture's place and name, so its stars, tags, crop and Lightroom link carry on. The picture it replaces is not deleted: it moves to Earlier versions/&lt;date and time&gt; in the roll's folder and stays listed as a version. A turn or crop made on this page goes into the file; one made in Scanned pictures stays on top of it.</p>
-<p class="hint">Each run saves into a new folder, Re-developed/&lt;date and time&gt; inside the roll's folder, with the same file names as the RAW files and a Develop log.txt. Nothing is ever overwritten.</p>
+<p class="hint" id="replacehint">Each new picture goes into Scanned pictures in place of the finished one, under the same name. The one it replaces is kept in Earlier versions/&lt;date and time&gt; in the roll's folder. The run's log and any in-between steps are in Re-developed/&lt;date and time&gt;.</p>
 </div></details>
 <details class="card" id="activity"><summary>Activity</summary><div class="body">
 <div id="log" role="log"></div>
