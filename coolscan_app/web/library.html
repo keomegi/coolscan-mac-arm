@@ -90,7 +90,10 @@ body.cropping #imgwrap{cursor:crosshair}
 #cropbox{position:absolute;z-index:4;border:1.2px solid var(--cropc);box-shadow:0 0 0 .6px rgba(0,0,0,.35);pointer-events:none}
 /* while cropping: the box moves, its sides and corners resize, each with its own cursor (kc-*: not the
    scanning screen's #cropbox handles in style.css) */
-body.cropping #cropbox{pointer-events:auto;cursor:move}
+/* box-shadow set here: style.css gives the scanning screen's box a 9999px shade, which in this page darkened
+   the whole stage and the bar of buttons; here #cropdim shades only the picture outside the box */
+body.cropping #cropbox{pointer-events:auto;cursor:move;box-shadow:0 0 0 .6px rgba(0,0,0,.35)}
+#pictools{z-index:9}
 #viewer #stage,#viewer #stage *,#strip,#strip *{-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
 #viewer #stage{-webkit-touch-callout:none}
 #cropbox .kc-e{position:absolute;pointer-events:auto}
