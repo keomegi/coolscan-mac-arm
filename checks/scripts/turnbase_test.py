@@ -77,9 +77,14 @@ app.connect(); app.session.borders = True; app.thumbnail()
 st = app.state(); n = len(st["frames"])
 small_seen = all(max(s[:2]) < tb.SMALL for s in base.seen)
 check("thumbnail pieces are small pictures", n >= 3 and base.seen and small_seen, str(base.seen[:2]))
-check("on a thumbnail it only suggests: nothing turned, a hint that says so", not any(app.frame_rot.get(i, 0) for i in range(n))
-      and all(not st["tiles"][i]["turn_auto"] for i in range(n)) and (st["tiles"][0].get("turn_hint") or {}).get("small") is True
-      and st["tiles"][0]["turn_hint"]["applied"] is False and st["tiles"][0]["turn_hint"]["quarter"] == 1, str(st["tiles"][0].get("turn_hint")))
+check("on a thumbnail it turns by itself when 90% sure, and says it did", all(app.frame_rot.get(i, 0) == 1 for i in range(n))
+      and all(st["tiles"][i]["turn_auto"] for i in range(n)) and (st["tiles"][0].get("turn_hint") or {}).get("small") is True
+      and st["tiles"][0]["turn_hint"]["applied"] is True, str(st["tiles"][0].get("turn_hint")))
+base.small = np.array([0.05, 0.87, 0.04, 0.04])
+app.thumbnail(fresh=True)
+st = app.state()
+check("under 90% sure on a thumbnail: nothing turned and nothing suggested", not any(app.frame_rot.get(i, 0) for i in range(n))
+      and all(st["tiles"][i].get("turn_hint") is None for i in range(n)), str(st["tiles"][0].get("turn_hint")))
 check("a sideways strip says nothing about the holder", st["strip_turn"] is None and not app.settings["rotate180"])
 base.seen.clear()
 app.settings["dpi"] = 2900

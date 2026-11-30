@@ -16,7 +16,7 @@ or 270°.
 
 | Picture | What auto rotate does | How often right (357 pictures of rolls 1 to 11, each tried all four ways round) |
 |---|---|---|
-| Thumbnail piece (about 96 px) | suggests only, never turns by itself | 94% |
+| Thumbnail piece (about 96 px) | turns by itself when 90% sure, says nothing when less sure; the scan is looked at again | 94% |
 | Preview scan, Library picture (250 px and up) | turns by itself when 85% sure | 99.2% at 200 px, 99.6% at 300 px, 99.8% at 448 px |
 | The scan itself, just before its files are written | turns by itself when 85% sure | 99.8% (3 wrong of 1428; 2 of them "sure") |
 

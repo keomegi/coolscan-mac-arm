@@ -763,9 +763,9 @@ function drawViewer(busy) {
   $('b-crop').title = cur !== null && now.includes(cur) ? 'This frame is being scanned right now; crop it when it is saved' : 'Crop: the box starts where auto crop puts it; drag its sides and corners, then Done (C)';
   $('b-sharper').disabled = busy || cur === null; $('b-rl').disabled = $('b-rr').disabled = held || !S.frames.length || cropping;
   const th = t.turn_hint, vt = $('vturn');
-  vt.hidden = !(th && cur !== null && (th.applied ? th.turn : th.quarter));
+  vt.hidden = !(th && cur !== null && th.applied && th.turn);   // only what auto rotate did: it suggests nothing any more
   if (!vt.hidden) {
-    $('vturntext').textContent = th.applied ? 'Auto rotate turned this frame ' + th.words + ' (' + Math.round(th.p * 100) + '% sure). Wrong? Turn it back with the turn buttons; it learns from that.'
+    $('vturntext').textContent = th.applied ? 'Auto rotate turned this frame ' + th.words + ' (' + Math.round(th.p * 100) + '% sure)' + (th.small ? ', from the thumbnail; it looks again at the scan before the files are saved' : '') + '. Wrong? Turn it back with the turn buttons; it learns from that.'
       : (th.words === 'as it is' ? 'Auto rotate thinks this frame was right as it was scanned' : 'Auto rotate thinks this frame should be turned ' + th.words) + ' (' + Math.round(th.p * 100) + '% sure).' + (th.small ? ' A thumbnail is too small for it to turn by itself: it looks again at the scan, before the files are saved.' : '');
     $('b-turnhint').hidden = !!th.applied;
     $('b-turnhint').onclick = () => api('/api/rotate', {frames: [cur], quarter: th.quarter});

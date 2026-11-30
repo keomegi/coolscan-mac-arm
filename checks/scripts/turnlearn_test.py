@@ -157,8 +157,8 @@ g4 = lr2.guess(sideways[0])
 if g4["auto"]:
     check("a new frame it is sure of is turned by itself, and the page is told", app.frame_rot.get(4) == 1 and t4["turn_hint"]["applied"], str(t4["turn_hint"]))
 else:
-    check("a new frame it is not sure enough of is not turned, but the turn is suggested", app.frame_rot.get(4, 0) == 0
-          and t4["turn_hint"]["quarter"] == 1, str(t4["turn_hint"]))
+    check("a new frame it is not sure enough of is not turned, and nothing is suggested", app.frame_rot.get(4, 0) == 0
+          and t4["turn_hint"] is None, str(t4["turn_hint"]))
 n = len(app.turnlearn.examples())
 app.set_crop(4, (0.05, 0.06, 0.95, 0.94))
 check("a turn auto rotate made and the person left is not learned from (even when the frame is then cropped)",
@@ -170,7 +170,7 @@ check("a frame turned by hand is left as the person turned it on the next look",
 lr2.model().data["auto"] = False    # (not sure enough to turn by itself: only suggests)
 upright = next(p for p, k in test if k == 0)
 show(5, sideways[0])
-check("not allowed to turn by itself: it suggests the turn instead", app.frame_rot.get(5, 0) == 0 and app.state()["tiles"][5]["turn_hint"]["quarter"] == 1)
+check("not allowed to turn by itself: the frame is left and nothing is suggested", app.frame_rot.get(5, 0) == 0 and app.state()["tiles"][5]["turn_hint"] is None)
 show(0, upright)
 check("a frame that looks right as it is gets no suggestion", app.state()["tiles"][0]["turn_hint"] is None)
 lr2.model().data["auto"] = True

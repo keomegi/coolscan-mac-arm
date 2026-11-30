@@ -82,7 +82,8 @@ class TurnLearningMixin:
     # -- the scanning screen
     def turnlearn_frame_shown(self, i, source=None):
         """A new picture of frame i (thumbnail, preview): guess its turn unless it was turned by hand.
-        Sure (and the model has earned it): turn it; else keep a suggestion for the page.
+        Sure (and the model has earned it): turn it, a thumbnail piece included when 90% sure; else
+        leave it and say nothing (D, 2026-11-30: no suggestions under the frames).
         The finished scan (or any frame already saved) keeps the turn its files were saved with: a new
         guess there would show the picture turned differently from the files in the Library."""
         self._turn_check_strip()
@@ -114,10 +115,8 @@ class TurnLearningMixin:
         if i in self.turn_auto:   # turned by itself on an earlier look, not sure any more: back as it was
             self.frame_rot[i] = 0
             self.turn_auto.discard(i)
-        now = self.frame_rot.get(i, 0)
-        if g["turn"] != now:
-            self.turnlearn.uses["suggested"] += 1
-            self.turn_hint[i] = {**g, "applied": False, "quarter": (g["turn"] - now) % 4}
+        # not sure enough to turn: nothing is shown or suggested. The scan is looked at again before its
+        # files are saved (turnlearn_scan_taken), which is where a frame left alone here still gets its turn
 
     # -- the whole strip: in the holder the right way up, or upside down (every frame turned 180°)
     def turnlearn_strip_guess(self, tiles):

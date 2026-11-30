@@ -43,6 +43,7 @@ PAD = 32
 LOOK = 448               # a picture is made this small (longer side) before the model's own resize
 SMALL = 250              # a picture with a longer side under this (a thumbnail piece): too few pixels to turn by itself
 SURE = 0.85              # turns by itself only this sure (the model never says more than about 0.93)
+SMALL_SURE = 0.90        # a thumbnail piece is turned by itself only this sure; its scan is looked at again before saving
 MEAN = np.array([0.485, 0.456, 0.406], np.float32)
 STD = np.array([0.229, 0.224, 0.225], np.float32)
 

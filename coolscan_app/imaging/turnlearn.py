@@ -742,7 +742,7 @@ class TurnLearner:
         if p is None:
             return None
         k, small = int(np.argmax(p)), bool(tb.is_small(rgb))
-        return {"turn": k, "p": round(float(p[k]), 3), "auto": bool(k and not small and p[k] >= tb.SURE),
+        return {"turn": k, "p": round(float(p[k]), 3), "auto": bool(k and p[k] >= (tb.SMALL_SURE if small else tb.SURE)),
                 "sure": bool(p[k] >= tb.SURE), "small": small, "by": "base", "words": TURN_WORDS[k],
                 "probs": [round(float(v), 4) for v in p]}
 
