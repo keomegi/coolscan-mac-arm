@@ -633,7 +633,7 @@ class CropLearner:
                     if "positive" not in z.files and ctx[5] and (ctx[0] or ctx[2] or ctx[3]):
                         L, ctx[5] = 20.0 - L, 0.0   # kept before negatives were mirrored: mirror it now
                     out.append((L, rect, ctx, self.earlier_of(steps.get(key, []), rect) if key else []))
-            except (OSError, ValueError, KeyError):
+            except Exception:  # noqa: BLE001 - a kept crop that cannot be read (cut short, damaged) is left out, never the rest with it
                 continue
         return out
 
@@ -674,7 +674,7 @@ class CropLearner:
                 try:
                     with np.load(kept) as z:
                         L, ctx = _unpack(z["L"]), [float(v) for v in z["context"]]
-                except (OSError, ValueError, KeyError):
+                except Exception:  # noqa: BLE001 - not kept yet, or a kept file cut short (the app was closed while writing it): made again
                     try:
                         planes, _ = read_small(path, SIDE * 2)
                         planes = [p * 65535.0 for p in apply_edit(planes, {"turns": e["turns"], "crop": None}, crop=False)]
