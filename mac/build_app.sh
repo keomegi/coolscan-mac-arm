@@ -27,7 +27,9 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
 echo "Compiling…"
-swiftc -O -swift-version 5 -o "$work/Coolscan" "$here/mac/Coolscan.swift" -framework Cocoa -framework WebKit
+# -target: without it swiftc builds for the newest macOS its SDK knows, which can be newer than this Mac's,
+# and then the app does not open. 12.0 is the LSMinimumSystemVersion in Info.plist below.
+swiftc -O -swift-version 5 -target "$(uname -m)-apple-macosx12.0" -o "$work/Coolscan" "$here/mac/Coolscan.swift" -framework Cocoa -framework WebKit
 
 esc() { printf '%s' "$1" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
 version="$(cd "$here" && git rev-parse --short HEAD 2>/dev/null || echo dev)"

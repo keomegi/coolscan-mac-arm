@@ -277,6 +277,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         }
         server = nil
         try? logFile?.close()
+        logFile = nil   // the server's last words may still be on their way to took(): writing to a closed file ends the app
     }
 
     func waitFor(_ p: Process, seconds: Double) -> Bool {
