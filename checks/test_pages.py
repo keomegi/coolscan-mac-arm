@@ -51,6 +51,9 @@ PAGES = {
     "page_preview_test.js": (("--test",), {}, needs_testmode),
 }
 
+# checks of add-ons that only one copy has (checks/page/local_*.js, never in git) run where they are
+PAGES.update({f.name: ((), {}, None) for f in sorted(PAGE.glob("local_*.js"))})
+
 
 def _params():
     return [pytest.param(n, marks=(m if isinstance(m, list) else [m]) if m else [], id=n) for n, (_, _, m) in PAGES.items()
@@ -81,7 +84,7 @@ def test_page(name, app_copy, home, tmp_path):
     shots.mkdir()
     with running_app(app_copy, home, *args, env_extra=env) as (base, _):
         port = base.rsplit(":", 1)[1]
-        argv = ([str(home / "Pictures" / "Coolscan"), str(shots), port] if name in ("page_test.js", "page_export.js", "page_camera.js", "page_roll_tags.js", "page_roll_sort.js", "page_film_correction.js", "page_live.js")
+        argv = ([str(home / "Pictures" / "Coolscan"), str(shots), port] if name in ("page_test.js", "page_export.js", "page_camera.js", "page_roll_tags.js", "page_roll_sort.js", "page_film_correction.js", "page_live.js") or name.startswith("local_")
                 else [port, str(shots)])
         r = subprocess.run(["node", str(PAGE / name), *argv], cwd=PAGE, capture_output=True, text=True, timeout=600)
     out = r.stdout + r.stderr

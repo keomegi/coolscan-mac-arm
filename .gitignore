@@ -28,6 +28,10 @@ coolscan_app/extras/testmode.py
 coolscan_app/testmode.py
 coolscan_app/web/test.html
 coolscan_app/web/test.js
+# Add-ons of this copy only (server.py loads extras/local_*.py when they are there; never commit)
+coolscan_app/extras/local_*.py
+coolscan_app/web/local_*.js
+checks/page/local_*.js
 # ...and the checks of test mode (the rest of checks/ is committed and runs on GitHub)
 checks/scripts/test_test.py
 checks/scripts/strip_test_test.py

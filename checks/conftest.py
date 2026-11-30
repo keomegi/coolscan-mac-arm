@@ -42,6 +42,8 @@ def copy_app(dest, without_optional=False):
     if without_optional:
         for f in OPTIONAL_FILES:
             (dest / f).unlink(missing_ok=True)
+        for f in [*(dest / "coolscan_app" / "extras").glob("local_*.py"), *(dest / "coolscan_app" / "web").glob("local_*.js")]:
+            f.unlink()   # add-ons of one copy only (never in git)
     return dest
 
 

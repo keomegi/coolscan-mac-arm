@@ -49,6 +49,23 @@ PAGE_FILES = {"/": ("index.html", "text/html; charset=utf-8"), "/style.css": ("s
               "/library.js": ("library.js", "text/javascript; charset=utf-8"),
               "/export.js": ("export.js", "text/javascript; charset=utf-8"),
               "/theme.js": ("theme.js", "text/javascript; charset=utf-8")}
+def local_addons():
+    """Add-ons of this copy only, kept out of git: coolscan_app/extras/local_*.py (the app runs without any).
+    Each may have SCRIPTS {page path: [script paths added to that page]}, FILES {path: (file in web/, type)},
+    and get(app, path, query) / post(app, path, body) for paths under /api/local/ (None = not mine)."""
+    import importlib
+    found = []
+    for f in sorted((Path(__file__).resolve().parent / "extras").glob("local_*.py")):
+        try:
+            found.append(importlib.import_module(f".extras.{f.stem}", __package__))
+        except Exception as e:   # a broken add-on must never stop the app
+            print(f"The local add-on {f.name} was left out ({type(e).__name__}: {e}).", file=sys.stderr)
+    return found
+
+
+LOCAL = local_addons()
+
+
 def choose_folder(start, prompt="Save scans in:"):
     """The Mac's own folder picker (Finder's "Choose a folder"). {"ok", "path"} or {"ok": False, ...}."""
     import subprocess
@@ -102,7 +119,18 @@ def make_handler(app):
             path = urlparse(self.path).path
             if path in PAGE_FILES:
                 name, kind = PAGE_FILES[path]
-                return self._send((WEB / name).read_bytes(), kind)
+                page = (WEB / name).read_bytes()
+                for src in [s for a in LOCAL for s in getattr(a, "SCRIPTS", {}).get(path, [])]:
+                    page = page.replace(b"</body>", b'<script src="%s"></script>\n</body>' % src.encode(), 1)
+                return self._send(page, kind)
+            for a in LOCAL:
+                if path in getattr(a, "FILES", {}):
+                    name, kind = a.FILES[path]
+                    return self._send((WEB / name).read_bytes(), kind)
+                if path.startswith("/api/local/") and hasattr(a, "get"):
+                    r = a.get(app, path, {k: v[-1] for k, v in parse_qs(urlparse(self.path).query).items()})
+                    if r is not None:
+                        return self._send(r)
             if app.test_mode and path in TEST_FILES:
                 name, kind = TEST_FILES[path]
                 return self._send((WEB / name).read_bytes(), kind)
@@ -199,6 +227,11 @@ def make_handler(app):
                 "/api/autoexpose": ("auto exposure", lambda: app.auto_expose(body.get("frame"))),
                 "/api/scan": ("scan", lambda: app.scan(frames)),
             }
+            if path.startswith("/api/local/"):
+                for a in LOCAL:
+                    r = a.post(app, path, body) if hasattr(a, "post") else None
+                    if r is not None:
+                        return self._send(r)
             if app.test_mode:
                 if path == "/api/test/start":
                     ok = app.run_job("test", lambda: app.run_tests(body.get("frames", body.get("frame"))))

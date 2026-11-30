@@ -222,7 +222,7 @@ function drawGrid() {
     b.appendChild(rate);
     const marks = [];
     if (roll.search) marks.push(p.roll);
-    if (p.taken) marks.push(p.taken.slice(0, 10) + (p.date_note ? ' (' + p.date_note + ')' : ''));
+    if (p.taken) marks.push(p.taken.slice(0, 10));
     if (p.aperture || p.shutter) marks.push([niceAperture(p.aperture), niceShutter(p.shutter)].filter(Boolean).join(' '));
     marks.push(mb(p.bytes));
     if (p.only_raw) marks.push('RAW only'); else if (p.raw) marks.push('RAW');
@@ -453,8 +453,6 @@ for (const [kind, input, button, rm] of [['tags', 'a-tag', 'a-addtag', 'a-rmtag'
 }
 $('a-setcap').onclick = () => edit(tickedPics(), {caption: $('a-caption').value});
 $('a-caption').addEventListener('keydown', ev => { if (ev.key === 'Enter') $('a-setcap').click(); });
-$('a-setnote').onclick = () => edit(tickedPics(), {date_note: $('a-datenote').value});
-$('a-datenote').addEventListener('keydown', ev => { if (ev.key === 'Enter') $('a-setnote').click(); });
 $('a-how').onchange = () => { const h = $('a-how').value; $('a-year').hidden = h !== 'year'; $('a-date').hidden = h !== 'date'; $('a-exact').hidden = h !== 'exact'; };
 $('a-setdate').onclick = () => {
   const how = $('a-how').value, value = $(how === 'year' ? 'a-year' : how === 'date' ? 'a-date' : 'a-exact').value;
@@ -821,10 +819,6 @@ function drawViewerMarks() {
     edit([p], {date: {how: got.how, value: got.value}}, 'cropmsg');
   };
   r3.appendChild(d);
-  const note = el('input'); note.type = 'text'; note.placeholder = 'Date note (about 1988?)'; note.value = p.date_note || '';
-  note.setAttribute('aria-label', 'Date note'); note.style.marginTop = '4px';
-  note.onchange = () => edit([p], {date_note: note.value}, 'cropmsg');
-  r3.appendChild(note);
   box.appendChild(r3);
   // how the photo was exposed: aperture and shutter speed (the camera belongs to the whole roll)
   const r4 = el('div', 'erow exposure');
