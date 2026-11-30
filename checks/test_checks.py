@@ -42,6 +42,7 @@ CHECKS = {
     "frame_settings_test.py": ("settings of one frame: scanned with them, never saved as the shared ones", None),
     "keepawake_test.py": ("keeping the Mac awake, noticing a sleep", None),
     "thumb_reuse_test.py": ("reusing the strip's thumbnail pass", None),
+    "update_test.py": ("Settings, Updates: a pretend release found, checked, put in, taken out again; what stops an update", None),
     "applog_test.py": ("the app log, scanner codes in plain words, log history, Clear cache", None),
     "stall_test.py": ("driver log in the app folder, warning when the scanner goes quiet", None),
     "notify_optional_test.py": ("the app with or without notify.py", None),

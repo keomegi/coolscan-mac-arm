@@ -42,6 +42,7 @@ PAGES = {
     "page_roll_sort.js": ((), {}, None),
     "page_live.js": ((), {}, None),
     "page_appearance.js": ((), {}, None),
+    "page_updates.js": ((), {}, None),
     "page_auto_crop.js": ((), {"COOLSCAN_DEMO_BORDERS": "1"}, None),
     "page_crop_shape.js": ((), {"COOLSCAN_DEMO_BORDERS": "1"}, None),
     "page_edit_while_scanning.js": ((), {}, None),

@@ -6,6 +6,7 @@ The parts:
   settings     the settings and how they are kept between runs
   rolls        file names, roll folders, film descriptions
   keepawake    keeping the Mac awake while a job runs
+  updating     updates from the releases on GitHub (Settings, Updates); version holds the version number
   scanner/     talking to the scanner
     driver       what the driver notes about a pass, and its failures in plain words
     demo         a pretend scanner for trying the screens (and for the tests)

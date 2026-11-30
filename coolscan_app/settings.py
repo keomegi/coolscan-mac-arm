@@ -45,6 +45,7 @@ def default_settings():
         "notify_mac": False, "notify_shortcut": "", "notify_ntfy": "",
         "appearance": "system",  # the pages and the Mac app window: "system" (as the Mac is set), "light" or "dark"
         "app_icon": "strip",  # the Mac app's icon: "strip" (film strip to photo) or "classic" (light beam)
+        "update_check": True,  # Settings, Updates: ask GitHub at start whether a newer version is out (nothing is downloaded)
         "log_days": 30,  # the app log and driver notes in logs/ older than this are deleted; 0 = keep them all
         "roll": "", "use_roll": True,  # False: save straight into the folder, no roll folder or _R part
         "overwrite": False,  # a typed Next number may overwrite pictures already there (the page asks first)

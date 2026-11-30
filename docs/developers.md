@@ -20,6 +20,8 @@ coolscan_app/
   croplearning.py   the learning auto crop, in the app
   turnlearning.py   the learning auto rotate, in the app
   applog.py         the app's own log (logs/, one file per day)
+  updating.py      Settings > Updates: a newer release from GitHub put in over this copy, with a way back (docs/updates.md)
+  version.py       the version number
   keepawake.py      keeps the Mac from going to sleep while a job runs, notices when it slept anyway
   scanner/          talking to the scanner
     driver.py         the stall check, and the driver's failures in plain words

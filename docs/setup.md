@@ -37,7 +37,8 @@ bash setup.sh
 
 This makes a private Python environment in the folder (`.venv`) and installs what the app needs
 into it: `nkscan` (the scanner driver), `numpy`, and `mlx` (picture work on the graphics chip).
-Nothing is installed outside the folder. It is safe to run again, for example after an update.
+Nothing is installed outside the folder. It is safe to run again.
+Later versions come in from the app itself: Settings › Updates ([updates.md](updates.md)).
 
 ## 3. Try it without the scanner (optional)
 

@@ -17,6 +17,7 @@ from urllib.parse import parse_qs, urlparse
 from . import app as app_module
 from .app import App
 from .scanner.demo import DEMO_MODEL_NAMES
+from .updating import Updater
 
 ABOUT = "Coolscan: a small Mac app for Nikon Coolscan film scanners. It opens in your web browser."
 WEB = Path(__file__).resolve().parent / "web"   # the page; read from disk each time, so a browser reload shows an edit
@@ -48,7 +49,8 @@ PAGE_FILES = {"/": ("index.html", "text/html; charset=utf-8"), "/style.css": ("s
               "/library": ("library.html", "text/html; charset=utf-8"),
               "/library.js": ("library.js", "text/javascript; charset=utf-8"),
               "/export.js": ("export.js", "text/javascript; charset=utf-8"),
-              "/theme.js": ("theme.js", "text/javascript; charset=utf-8")}
+              "/theme.js": ("theme.js", "text/javascript; charset=utf-8"),
+              "/update.js": ("update.js", "text/javascript; charset=utf-8")}
 def local_addons():
     """Add-ons of this copy only, kept out of git: coolscan_app/extras/local_*.py (the app runs without any).
     Each may have SCRIPTS {page path: [script paths added to that page]}, FILES {path: (file in web/, type)},
@@ -99,6 +101,9 @@ TEST_FILES = {"/test": ("test.html", "text/html; charset=utf-8"), "/test.js": ("
 
 
 def make_handler(app):
+    if not hasattr(app, "updater"):
+        app.updater = Updater()   # Settings, Updates
+
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *a):
             pass
@@ -189,6 +194,8 @@ def make_handler(app):
                 return self._send({"error": "not found"}, code=404)
             if path == "/api/state":
                 return self._send(app.state())
+            if path == "/api/update":   # Settings, Updates: this version, the latest one, what an update is doing
+                return self._send(dict(app.updater.state(), auto=bool(app.settings.get("update_check", True))))
             if path == "/api/shortcuts":
                 n = app_module.notifier
                 return self._send({"names": n.list_shortcuts() if n else []})
@@ -449,6 +456,13 @@ def make_handler(app):
                 elif not app.notify("Test message. This is how you will hear that a strip is done."):
                     app.say("nothing to send to yet: tick the banner, name a shortcut or give an ntfy topic")
                 return self._send({"ok": True})
+            if path == "/api/update/check":
+                return self._send(dict(app.updater.check(), auto=bool(app.settings.get("update_check", True))))
+            if path in ("/api/update/install", "/api/update/back"):
+                if app.job or app.dev_job:   # never under a scan: the files it is using would change
+                    return self._send({"ok": False, "error": "The scanner is busy. Update when it is done."})
+                app.applog.write("info", "update", path.rsplit("/", 1)[1], version=app.updater.version)
+                return self._send(app.updater.start(path.rsplit("/", 1)[1]))
             if path == "/api/clear_cache":
                 return self._send(app.clear_cache())
             if path == "/api/open_logs":   # show the logs folder in the Finder
@@ -579,6 +593,8 @@ def main():
         print(f"COOLSCAN_URL {url}", flush=True)
     app.run_job("connect", app.connect)
     threading.Thread(target=app.watch, daemon=True).start()
+    if not args.demo and app.settings.get("update_check", True):
+        app.updater.check_quietly()   # one question to GitHub; nothing is downloaded until Update is pressed
     if not args.no_browser:
         threading.Timer(0.5, webbrowser.open, (url,)).start()
     if args.window:

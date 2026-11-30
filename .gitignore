@@ -71,3 +71,8 @@ models/.owner
 # Loose local files (never commit)
 read_email.py
 patches/
+
+# Updates: the download and the backups of Settings > Updates, the file list of an installed release, release packages
+.updates/
+RELEASE.json
+dist/

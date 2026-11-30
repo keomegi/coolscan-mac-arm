@@ -52,7 +52,8 @@ python3 coolscan.py             # --demo: no scanner   --test: test mode
 
 Ctrl-C quits.
 
-After an update, quit and start again. Neither way needs a new build or setup.
+**Updates:** Settings › Updates looks for a newer release and puts it in on a click, with a way back
+([docs/updates.md](docs/updates.md)). Afterwards quit and start again.
 
 ## What it does
 
@@ -109,6 +110,7 @@ The Activity list (the A key) says what happened, with the driver's own words in
 - [docs/auto-turn.md](docs/auto-turn.md): how the app works out which way up a picture goes
 - [docs/redevelop.md](docs/redevelop.md): making pictures again from RAW files
 - [docs/test-mode.md](docs/test-mode.md): comparing settings side by side
+- [docs/updates.md](docs/updates.md): updating from the app, going back, publishing a release
 - [docs/mac.md](docs/mac.md): Coolscan.app, the Mac going to sleep, the graphics chip
 - [docs/other-models.md](docs/other-models.md): other Coolscan models, whole rolls in the SA-30
 - [docs/tested.md](docs/tested.md): what has been tried on the real scanner and what hasn't

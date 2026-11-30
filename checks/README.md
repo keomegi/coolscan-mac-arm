@@ -49,6 +49,7 @@ The older checks are plain scripts, and each still runs on its own, e.g.
 | `auto_crop_test.py` | Auto crop and the Crop box |
 | `keepawake_test.py` | keeping the Mac awake, noticing a sleep, connecting again |
 | `thumb_reuse_test.py` | reusing the strip's thumbnail pass |
+| `update_test.py` | Settings, Updates: a pretend release served from this computer is found, checked against its checksum, put in over a throwaway copy, and taken out again; what stops an update (bad checksum, a git checkout, a package that reaches outside the folder) |
 | `applog_test.py` | the app log (JSON Lines in logs/), scanner codes in plain words, deleting old logs, Clear cache |
 | `notify_optional_test.py` | the app with or without `notify.py` |
 | `models_test.py` | other Coolscan models (LS-50, LS-4000, LS-5000, LS-8000, LS-9000, slide holders, the SA-30 roll) with the pretend scanner; the LS-40 left as it was |
