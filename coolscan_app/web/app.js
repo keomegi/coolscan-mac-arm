@@ -668,7 +668,7 @@ function drawTiles() {
     const t2 = tile(i), sk = d.querySelector('.skipped'), miss = t2.src === 'preview' && t2.preview_skipped ? t2.preview_skipped : {};
     const words = [('af' in miss) && 'AF off', ('ae' in miss) && 'AE off'].filter(Boolean);
     sk.hidden = !words.length || now === i; sk.textContent = words.join(' · ');
-    const au = !!t2.turn_auto && !!t2.src, at = d.querySelector('.autoturn');
+    const au = false, at = d.querySelector('.autoturn');   // auto rotate turns without a mark or a line (D, 2026-11-30)
     d.classList.toggle('auto', au); at.hidden = !au || now === i;
     if (au) at.title = 'Auto rotate turned this frame by itself' + (t2.turn_hint && t2.turn_hint.p ? ' (' + Math.round(t2.turn_hint.p * 100) + '% sure)' : '') + '. Wrong? Turn it back with the turn buttons; it learns from that.';
     sk.title = words.length ? 'This preview was made with ' + ['af' in miss && 'no autofocus', 'ae' in miss && 'the exposure of the last preview, not metered'].filter(Boolean).join(' and ') + ' (Settings ⚙ › Preview scan)' : '';
@@ -763,7 +763,7 @@ function drawViewer(busy) {
   $('b-crop').title = cur !== null && now.includes(cur) ? 'This frame is being scanned right now; crop it when it is saved' : 'Crop: the box starts where auto crop puts it; drag its sides and corners, then Done (C)';
   $('b-sharper').disabled = busy || cur === null; $('b-rl').disabled = $('b-rr').disabled = held || !S.frames.length || cropping;
   const th = t.turn_hint, vt = $('vturn');
-  vt.hidden = !(th && cur !== null && th.applied && th.turn);   // only what auto rotate did: it suggests nothing any more
+  vt.hidden = true;   // auto rotate neither suggests nor says what it turned (D, 2026-11-30)
   if (!vt.hidden) {
     $('vturntext').textContent = th.applied ? 'Auto rotate turned this frame ' + th.words + ' (' + Math.round(th.p * 100) + '% sure)' + (th.small ? ', from the thumbnail; it looks again at the scan before the files are saved' : '') + '. Wrong? Turn it back with the turn buttons; it learns from that.'
       : (th.words === 'as it is' ? 'Auto rotate thinks this frame was right as it was scanned' : 'Auto rotate thinks this frame should be turned ' + th.words) + ' (' + Math.round(th.p * 100) + '% sure).' + (th.small ? ' A thumbnail is too small for it to turn by itself: it looks again at the scan, before the files are saved.' : '');

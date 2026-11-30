@@ -349,7 +349,7 @@ you choose otherwise under "Negatives as".
 
 ## Auto rotate: the mark on a frame, and the strip's frame direction
 
-- A frame auto rotate turned by itself has a purple border and a **↻ Auto rotated** mark on its card. It is not asked about: when a turn is wrong, turn the frame back with the turn buttons, and auto rotate learns from that more strongly.
+- Auto rotate turns a frame without marking it or saying so (2026-11-30: the purple mark and the line under the picture are gone). When a turn is wrong, turn the frame back with the turn buttons; it learns from that.
 - Before guessing each frame, auto rotate looks at the whole strip: when most frames that are clearly the right way up or upside down come out upside down (normal for some films, not a mistake), every frame is turned 180° and a purple bar over the frames says 'Frame direction found' and asks whether the frames below look correct (Accept / Reject). The answer is kept for the roll, so later strips of the same roll are not asked about unless one comes out the other way round (Reject turns the strip the other way and guesses each frame again). Not sure: the strip is kept as the last one was.
 - The "Turn every frame 180°" switch is hidden from the Film card unless "Show “Turn every frame 180°” on the main screen" is ticked in Settings ⚙.
 - Auto rotate uses a ready-made model ([auto-turn.md](auto-turn.md)). On thumbnails it turns a frame by itself only when 90% sure and otherwise says nothing (no suggestions); a preview scan it turns by itself when sure; and the scan itself is looked at once more just before its files are written, so the saved files are very likely the right way up even when the thumbnail was not.
