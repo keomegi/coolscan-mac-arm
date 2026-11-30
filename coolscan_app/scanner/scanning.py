@@ -13,7 +13,7 @@ from ..imaging.colour import COLOUR_SPACES, NIKON_MODEL_NAMES, convert_planes, f
 from .driver import Cancelled, _lost_scanner, _stopped, _this_frame_only, clock, explain
 from ..imaging.dust import dust_clean
 from ..imaging.enhance import merge_exposures, pass_shift, reduce_grain, restore_colour
-from ..imaging.files import write_tiff
+from ..imaging.files import finished_dir, write_tiff
 from ..imaging.tiffmeta import update_tiff
 
 
@@ -132,7 +132,7 @@ class ScanMixin:
         st = self.settings
         outdir = self.roll_dir()
         archive = bool(st["archive"])
-        raw_dir, pos_dir = (outdir / "RAW", outdir / "Positive") if archive else (outdir, outdir)
+        raw_dir, pos_dir = (outdir / "RAW", finished_dir(outdir)) if archive else (outdir, outdir)
         folders = [raw_dir, pos_dir] if archive else [outdir]
         for f in folders:
             f.mkdir(parents=True, exist_ok=True)
@@ -349,7 +349,7 @@ class ScanMixin:
         c = self.caps
         firmware = str(getattr(c, "revision", "") or "").strip()
         space = st["colour_space"] if st["colour_space"] in COLOUR_SPACES else "scanner RGB (Nikon profile)"
-        film_names = {"negative": "colour negative", "positive": "slide", "kodachrome": "Kodachrome", "mono": "B&W negative", "chromo": "B&W chromogenic (C-41)"}
+        film_names = {"negative": "colour negative", "positive": "slide / positive", "kodachrome": "Kodachrome", "mono": "B&W negative", "chromo": "B&W chromogenic (C-41)"}
         add(f"Coolscan scan log, {time.strftime('%Y-%m-%d %H:%M:%S')}")
         add(f"Scanner: {getattr(c, 'product', 'unknown')}" + (f", firmware {firmware}" if firmware else ""))
         add(f"Folder: {folder}")
@@ -466,9 +466,9 @@ class ScanMixin:
             pos, pos_icc = self._positive(self._cropped(i, turned(finished)), icc, getattr(r, "exposures", None))
             write_tiff(pos_dir / f"{stem}.tif", pos, r.dpi, pos_icc, meta={**meta, "colorspace": srgb_tag(pos_icc)})
             self._stamp_camera(pos_dir / f"{stem}.tif")
-            saved.append(f"Positive/{stem}.tif")
-            self.say(f"saved Positive/{stem}.tif" + self._profile_words(r) + self._crop_words(i, pos))
-            self._show_scan(i, finished, r, f"Positive/{stem}.tif", pos)
+            saved.append(f"{pos_dir.name}/{stem}.tif")
+            self.say(f"saved {pos_dir.name}/{stem}.tif" + self._profile_words(r) + self._crop_words(i, pos))
+            self._show_scan(i, finished, r, f"{pos_dir.name}/{stem}.tif", pos)
             return
         # not archive: the built-in cleaner works on the scan in memory once the pass is in; only the
         # older method ("pass") has the driver clean inside the pass

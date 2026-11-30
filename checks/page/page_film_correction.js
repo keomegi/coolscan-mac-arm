@@ -51,7 +51,7 @@ for n in range(1, 5):
   await p.goto(base + '/');
   await p.waitForSelector('#g-film');
   check('the scanning screen has no film colour box', !(await p.$('#profilebox')) && !(await p.$('#filmprofile')) && !(await p.$('#b-profilenew')));
-  check('its Film help points to Scanned pictures', /Scanned pictures/.test(await p.textContent('#g-film .help')));
+  check('its Film help points to Scanned pictures', /Scanned pictures/.test(await p.$$eval('#g-film .help', h => h.map(x => x.textContent).join(' '))));
   // Scanned pictures: the roll
   await p.goto(base + '/library');
   await p.waitForSelector('#rolllist button');

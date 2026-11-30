@@ -26,7 +26,7 @@ app, out = fresh(basename="", name_date=False); app.scan([0])
 check("date switched off: 001_R001.tif", names(out) == ["Roll 001/001_R001.tif"], str(names(out)))
 app, out = fresh(basename="Trip_", ir=True, archive=True); app.scan([0])
 check("own _ in the prefix not doubled; RAW, IR and Positive alike",
-      names(out) == [f"Roll 001/Positive/Trip_{D}_001_R001.tif", f"Roll 001/RAW/Trip_{D}_001_R001.tif", f"Roll 001/RAW/Trip_{D}_001_R001_IR.tif"], str(names(out)))
+      names(out) == [f"Roll 001/Finished/Trip_{D}_001_R001.tif", f"Roll 001/RAW/Trip_{D}_001_R001.tif", f"Roll 001/RAW/Trip_{D}_001_R001_IR.tif"], str(names(out)))
 check("no suffix and no roll-of-the-day setting left", not {"suffix", "roll_tag", "roll_day", "roll_day_count"} & set(app.settings))
 app, out = fresh(basename="", photo_date="2005-06-14"); app.scan([0])
 check("the Photo taken date does not go into the name", names(out) == [f"Roll 001/{D}_001_R001.tif"], str(names(out)))
@@ -67,7 +67,7 @@ check("the pictures from before are untouched", all(sums(out)[k] == v for k, v i
 app.settings["start"] = 20; app.scan([0])
 check("typed 20: used once, then it counts on (21)", (roll / f"{D}_020_R003.tif").is_file() and app.settings["start"] == 0 and app.next_number() == 21)
 app.settings["archive"] = True; app.scan([0])
-check("Archive mode switched on mid-roll: carries on", (roll / "RAW" / f"{D}_021_R003.tif").is_file() and (roll / "Positive" / f"{D}_021_R003.tif").is_file() and app.next_number() == 22)
+check("Archive mode switched on mid-roll: carries on", (roll / "RAW" / f"{D}_021_R003.tif").is_file() and (roll / "Finished" / f"{D}_021_R003.tif").is_file() and app.next_number() == 22)
 app.settings["archive"] = False
 (roll / f"{D}_022_r003.TIF").write_text("same name in other letters")
 check("a name that differs only in capitals counts as taken", app.next_number() == 23, str(app.next_number()))

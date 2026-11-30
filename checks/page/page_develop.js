@@ -31,15 +31,15 @@ const { chromium } = require('playwright');
     msg: await txt('foldermsg'), runText: await txt('b-run') };
   // the four pictures are made on their own
   await idle(); await drawn();
-  out.look = { hint: await txt('lookhint'), views: await p.$$eval('#views button', v => v.map(x => x.textContent + (x.getAttribute('aria-pressed') === 'true' ? ' *' : ''))),
+  out.look = { hint: await txt('lookhint'), views: await p.$$eval('#pieces figure', v => v.map(x => x.querySelector('figcaption').textContent + (x.getAttribute('aria-pressed') === 'true' ? ' *' : ''))), tabsGone: !(await p.$('#views')),
     pieces: await p.$$eval('#pieces figure', f => f.map(x => x.querySelector('figcaption').textContent + ' ' + x.querySelector('img').naturalWidth + 'x' + x.querySelector('img').naturalHeight)),
     whole: await p.$eval('#overimg', i => i.naturalWidth + 'x' + i.naturalHeight), notes: await p.$$eval('#notes p', n => n.map(x => x.textContent)) };
   await p.screenshot({ path: shots + '/develop-look.png', fullPage: true });
 
   // switching the big picture between the four versions
   const wasSrc = await p.$eval('#overimg', i => i.src);
-  await p.click('#views button[data-view="raw"]'); await p.waitForTimeout(700); await drawn();
-  out.switched = { pressed: await p.$$eval('#views button', v => v.map(x => x.getAttribute('aria-pressed'))), changed: (await p.$eval('#overimg', i => i.src)) !== wasSrc,
+  await p.click('#pieces figure[data-view="raw"]'); await p.waitForTimeout(700); await drawn();
+  out.switched = { pressed: await p.$$eval('#pieces figure', v => v.map(x => x.getAttribute('aria-pressed'))), changed: (await p.$eval('#overimg', i => i.src)) !== wasSrc,
     on: await p.$$eval('#pieces figure.on figcaption', f => f.map(x => x.textContent)) };
 
   // clicking a spot moves the piece in all four
@@ -67,6 +67,14 @@ const { chromium } = require('playwright');
     notes: await p.$$eval('#notes p', n => n.map(x => x.textContent)), changed: (await p.$eval('#overimg', i => i.src)) !== tonePic,
     state: await p.evaluate(() => fetch('/api/state').then(r => r.json()).then(s => s.develop.how)) };
   await p.check('#h-clean'); await p.selectOption('#h-tone', 'flat'); await p.waitForTimeout(600); await idle();
+  // film correction is said plainly: negatives say on or off, slides say none and grey the two rows out
+  const noteNeg = await txt('filmnote'), toneOff = () => p.$eval('#h-tone', e => e.disabled);
+  const negOff = await toneOff();
+  await p.selectOption('#h-film', 'positive'); await p.waitForTimeout(600); await idle();
+  const noteSlide = await txt('filmnote'), slideOff = await toneOff();
+  await p.selectOption('#h-film', ''); await p.waitForTimeout(600); await idle();
+  if (!/film correction is off/.test(noteNeg) || negOff || !/slides, so no film correction is applied/.test(noteSlide) || !slideOff)
+    throw new Error('film correction note: ' + JSON.stringify({ noteNeg, negOff, noteSlide, slideOff }));
 
   // turning and cropping
   await p.click('#b-left'); await p.waitForTimeout(800); await drawn();
@@ -85,6 +93,7 @@ const { chromium } = require('playwright');
 
   // 4. develop two ticked files
   await p.check('#files tr:nth-child(1) input'); await p.check('#files tr:nth-child(2) input'); await p.waitForTimeout(400);
+  await p.evaluate(() => { document.getElementById('d-save').open = true; });
   await p.check('#extras'); await p.waitForTimeout(400);
   out.ticked = { runText: await txt('b-run') };
   await p.click('#b-run'); await p.waitForTimeout(500);

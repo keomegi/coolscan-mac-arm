@@ -245,14 +245,14 @@ check("after the yes: this roll is Roll 001", r.get("ok") and app.settings["roll
 check("its files now say _R001", sorted(p.name for p in (out / app.settings["roll"]).rglob("*.tif")) ==
       ["Scan_001_R001.tif", "Scan_001_R001.tif", "Scan_002_R001.tif", "Scan_002_R001.tif"])
 check("older rolls moved whole into 'Earlier rolls', names inside untouched",
-      "Earlier rolls/Roll 001/RAW/Scan_001_R001.tif" in after and "Earlier rolls/Roll 002 - Old Test/Positive/Scan_001_R002.tif" in after)
+      "Earlier rolls/Roll 001/RAW/Scan_001_R001.tif" in after and "Earlier rolls/Roll 002 - Old Test/Finished/Scan_001_R002.tif" in after)
 check("same number of files, every picture byte for byte the same", len(after) == len(before) and digests(out) == sums,
       f"{len(before)} files")
 check("description and scan log came along", (out / app.settings["roll"] / "Description.txt").read_text() == "Leica M6, Lisbon.\nSecond line.\n"
       and "Roll number changed" in (out / app.settings["roll"] / "ScanLog.txt").read_text())
 check("saved in the settings file", json.loads(cs.SETTINGS_FILE.read_text())["roll"] == app.settings["roll"])
 app.scan([2])
-check("the next frame carries on: Scan_003_R001", (out / app.settings["roll"] / "Positive" / "Scan_003_R001.tif").is_file())
+check("the next frame carries on: Scan_003_R001", (out / app.settings["roll"] / "Finished" / "Scan_003_R001.tif").is_file())
 app.new_roll({})
 check("New roll is now Roll 002", app.settings["roll"] == "Roll 002", app.settings["roll"])
 

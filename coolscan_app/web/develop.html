@@ -41,9 +41,12 @@ table.files{width:100%;border-collapse:collapse}
 #over #cropbox{position:absolute}
 body.cropping #over{cursor:cell}
 #pieces{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
-#pieces figure{margin:0;border:1px solid var(--line);border-radius:8px;padding:6px;min-width:0}
-#pieces figure.on{border-color:var(--acc)}
-#pieces img{display:block;width:100%;image-rendering:pixelated;border-radius:4px;background:var(--stage);cursor:zoom-in}
+#pieces figure{cursor:pointer;margin:0;border:1px solid var(--line);border-radius:8px;padding:6px;min-width:0}
+#pieces figure.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+#pieces img{display:block;width:100%;image-rendering:pixelated;border-radius:4px;background:var(--stage)}
+#pieces figure.on img{cursor:zoom-in}
+#pieces img{aspect-ratio:3/2;object-fit:contain}
+#dlook.making #over,#dlook.making #pieces{opacity:.45;transition:opacity .15s}
 #pieces figcaption{font-size:12px;margin-top:4px;color:var(--ink2)}
 #notes p{margin:4px 0}
 .warn{color:var(--warn)}
@@ -77,21 +80,24 @@ body.cropping #over{cursor:cell}
 <details class="card" id="d-how" open><summary>How to develop<span class="sum" id="dsum-how"></span></summary><div class="body">
 <div id="howform">
 <label>Film<select id="h-film">
-<option value="">As the file says</option><option value="negative">Colour negative</option><option value="positive">Slide (positive)</option>
+<option value="">As the file says</option><option value="negative">Colour negative</option><option value="positive">Slide / positive</option>
 <option value="kodachrome">Kodachrome</option><option value="mono">Black-and-white negative (silver)</option><option value="chromo">Black-and-white chromogenic (C-41)</option></select></label>
-<label>Colour of negatives<select id="h-film_profile"></select></label>
+<label>Film correction<select id="h-film_profile"></select></label>
 <label>Negative tone<select id="h-tone"><option value="flat">Flat (for editing)</option><option value="nikon">Nikon Scan look</option></select></label>
 <label>Colour space<select id="h-colour_space"></select></label>
 <label>Restore faded colours<select id="h-restore"><option value="0">Off</option><option value="1">Low</option><option value="2">Medium</option><option value="3">High</option></select></label>
 <label>Grain reduction<select id="h-grain"><option value="0">Off</option><option value="1">1 (light)</option><option value="2">2</option><option value="3">3</option><option value="4">4 (strong)</option></select></label>
 <label>Dust removal by<select id="h-dust_method"><option value="builtin">IR Clean</option></select></label>
 <label class="tickrow"><input type="checkbox" id="h-clean"><span>Dust &amp; scratch removal</span></label>
+<p class="hint" id="filmnote"></p>
 <p class="hint" id="kchint" hidden>Kodachrome: its cyan dye blocks infrared much as dust does, so dust removal can paint over parts of the picture. Check the result closely, or untick it.</p>
 </div>
 <p class="hint">Used for the picture on the right and for every file you develop. Nothing is scanned again. nkscan's dust removal (the older method) is not offered here: it works by scanning the film a second time.</p>
 </div></details>
-<details class="card" id="d-save"><summary>Save<span class="sum" id="dsum-save"></span></summary><div class="body">
+<details class="card" id="d-save" open><summary>Save<span class="sum" id="dsum-save"></span></summary><div class="body">
 <label class="tickrow"><input type="checkbox" id="extras"><span>Also save the in-between steps, to compare them: the file with the dust removed as scanned (not inverted), and the finished picture without dust removal</span></label>
+<label class="tickrow" id="replacerow" hidden><input type="checkbox" id="replace"><span>Put the new pictures in Scanned pictures, in place of the finished ones</span></label>
+<p class="hint" id="replacehint" hidden>Each new picture takes the finished picture's place and name, so its stars, tags, crop and Lightroom link carry on. The picture it replaces is not deleted: it moves to Earlier versions/&lt;date and time&gt; in the roll's folder and stays listed as a version. A turn or crop made on this page goes into the file; one made in Scanned pictures stays on top of it.</p>
 <p class="hint">Each run saves into a new folder, Re-developed/&lt;date and time&gt; inside the roll's folder, with the same file names as the RAW files and a Develop log.txt. Nothing is ever overwritten.</p>
 </div></details>
 <details class="card" id="activity"><summary>Activity</summary><div class="body">
@@ -108,7 +114,6 @@ body.cropping #over{cursor:cell}
 
 <section id="dlook" aria-label="Look">
 <div class="head" id="looktools">
-<div class="views" role="tablist" aria-label="Which version" id="views"></div>
 <span class="grow"></span>
 <button class="icon" id="b-left" title="Turn 90° counter-clockwise" aria-label="Turn 90° counter-clockwise">⟲</button><button class="icon" id="b-right" title="Turn 90° clockwise" aria-label="Turn 90° clockwise">⟳</button>
 <button id="b-crop" aria-pressed="false" title="Drag on the picture to mark the part to save">Crop</button>

@@ -13,6 +13,28 @@ import numpy as np
 THUMB_TAG = 65001     # a private TIFF tag in RAW files: the frame's piece of the thumbnail pass (see pack_thumb_pass)
 COOLSCAN_TAG = 65000  # a private TIFF tag: the app's note on how the scan was made, as JSON text
 
+# Archive mode keeps the finished pictures of a roll in Finished/. Until 30 November 2026 the folder was
+# called Positive/: rolls from before still have it, and it is read (and carried on in) just the same
+FINISHED_FOLDER = "Finished"
+FINISHED_FOLDERS = (FINISHED_FOLDER, "Positive")
+
+
+EARLIER_FOLDER = "Earlier versions"   # finished pictures a re-developed one took the place of, kept by run
+
+
+def finished_dir(roll):
+    """Where a roll's finished pictures go in Archive mode: Finished/, or the Positive/ an older roll
+    has already (so one roll's pictures stay in one folder)."""
+    for name in FINISHED_FOLDERS:
+        if (roll / name).is_dir():
+            return roll / name
+    return roll / FINISHED_FOLDER
+
+
+def finished_dirs(roll):
+    """The finished-picture folders a roll has (Finished/ first), for reading."""
+    return [roll / name for name in FINISHED_FOLDERS if (roll / name).is_dir()]
+
 
 def _png_chunk(kind, data):
     body = kind + data

@@ -38,7 +38,7 @@ import numpy as np
 
 from .imaging import filmfix
 from .imaging.colour import COLOUR_SPACES, _decode_srgb, _encode, _space_matrix, convert_planes, icc_profile
-from .imaging.files import read_tiff16, read_tiff_info, write_tiff
+from .imaging.files import FINISHED_FOLDERS, read_tiff16, read_tiff_info, write_tiff
 from .imaging.tiffmeta import NotOurs, camera_parts, make_xmp, scanner_parts, update_tiff
 from .library import CROPPED_FOLDER, _turn_rect, apply_edit, space_of
 
@@ -440,7 +440,7 @@ class ExportMixin:
                     continue
                 src = raw if kind == "raw" else path
                 parts = rel.split("/")
-                if len(parts) > 1 and parts[0] in ("Positive", "RAW"):
+                if len(parts) > 1 and parts[0] in FINISHED_FOLDERS + ("RAW",):
                     parts = parts[1:]          # the finished pictures sit in the roll's own folder in the export
                 if dest is None:
                     out_dir = folder / CROPPED_FOLDER

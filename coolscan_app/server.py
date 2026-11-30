@@ -229,11 +229,11 @@ def make_handler(app):
                     if path == "/api/library/to_develop":
                         return self._send(app.library_send_to_develop(key, body.get("files") or []))
                     if path == "/api/library/crop":
-                        return self._send(app.library_crop(key, rel, body.get("rect")))
+                        return self._send(app.library_crop(key, rel, body.get("rect"), body.get("shape")))
                     if path == "/api/library/edit":
                         return self._send(app.library_edit(key, body.get("files") or [rel], body))
                     if path == "/api/library/autocrop":
-                        return self._send(app.library_autocrop(key, body.get("files") or [rel], bool(body.get("save"))))
+                        return self._send(app.library_autocrop(key, body.get("files") or [rel], bool(body.get("save")), body.get("shape")))
                     if path.startswith("/api/library/export_"):   # the Export dialog (exporting.py)
                         what, opts, items = path.rsplit("/", 1)[1], body.get("options"), body.get("items")
                         files = body.get("files") or ([rel] if rel else [])
@@ -331,7 +331,7 @@ def make_handler(app):
                 return self._send(app.quick_job("renumbering", lambda: app.renumber_roll(
                     body.get("number"), bool(body.get("move_aside")))))
             if path == "/api/crop":
-                return self._send(app.set_crop(int(body.get("frame", -1)), body.get("rect")))
+                return self._send(app.set_crop(int(body.get("frame", -1)), body.get("rect"), body.get("shape")))
             if path == "/api/nudge":   # {frame, steps} moves a frame's window along the strip; {frame, reset: true} puts it back
                 if app.job:
                     return self._send({"ok": False, "busy": True})
@@ -355,7 +355,7 @@ def make_handler(app):
                 return self._send(app.set_frame_settings(body.get("frames") or [], body.get("changes") or {},
                                                          bool(body.get("reset"))))
             if path == "/api/autocrop":
-                return self._send(app.auto_crop(int(body.get("frame", -1)), save=body.get("save") is not False))
+                return self._send(app.auto_crop(int(body.get("frame", -1)), save=body.get("save") is not False, shape=body.get("shape")))
             if path == "/api/turnlearn":   # {"action": "learn" | "guess" (key, file) | "library" (key, files)}
                 a = body.get("action")
                 if a == "learn":
@@ -447,6 +447,8 @@ def make_handler(app):
                         continue
                     if k == "app_icon" and v not in APP_ICONS:
                         continue
+                    if k == "crop_shape":
+                        v = app.crop_shape_of(v)
                     if k in app.settings:
                         old = app.settings[k]
                         if isinstance(old, bool):
@@ -458,6 +460,9 @@ def make_handler(app):
                         if v != old and k not in ("focus_point",):
                             app.applog.write("info", "setting", k, old=old, new=v)
                         app.settings[k] = v
+                if "film" in body and "white_balance" not in body:   # another film type: its own white balance
+                    from .settings import film_white_balance
+                    app.settings["white_balance"] = film_white_balance(app.settings["film"])
                 app.save_settings()
                 if "log_days" in body:
                     app.set_log_days(app.settings["log_days"])
@@ -466,7 +471,7 @@ def make_handler(app):
                     app.frame_focus = {}
                 if "frame_auto" in body and not app.job:
                     app.frame_fit_setting_changed(realign_changed=True)
-                if ("auto_crop" in body or "auto_crop_trim" in body or "auto_crop_sides" in body) and not app.job:
+                if ("auto_crop" in body or "auto_crop_trim" in body or "auto_crop_sides" in body or "crop_shape" in body) and not app.job:
                     app.auto_crop_setting_changed()
                 if "rotate180" in body and not app.job:   # turned by hand: the strip's guess is set aside
                     app.strip_turn = None

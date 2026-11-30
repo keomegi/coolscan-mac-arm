@@ -60,6 +60,8 @@ textarea{display:block;width:100%;min-height:60px;padding:6px;margin:4px 0;resiz
 .wide{width:100%}
 .hint{color:var(--ink2);font-size:12px;margin:4px 0;overflow-wrap:anywhere}
 .help{color:var(--ink2);font-size:12px;margin:6px 0;display:none}
+.help+.help{margin-top:1.3em}   /* an empty line between one feature's explanation and the next */
+.help>b:first-child{color:var(--ink)}
 .card.showhelp .help{display:block}
 .warn{color:var(--warn)}
 .sub{font-size:11px;font-weight:600;color:var(--ink2);text-transform:uppercase;letter-spacing:.04em;margin:12px 0 4px;padding-top:10px;border-top:1px solid var(--line2)}
@@ -355,6 +357,8 @@ body.main #queue .hint{flex:1 1 100%;margin:0}
 body.cropping #cropbox{pointer-events:auto;cursor:move;box-shadow:0 0 0 .6px rgba(0,0,0,.35),0 0 0 9999px rgba(0,0,0,.4)}
 #cropbox .h{display:none}
 body.cropping #cropbox .h{display:block}
+body.cropping.shaped #cropbox .h.n,body.cropping.shaped #cropbox .h.s,body.cropping.shaped #cropbox .h.e,body.cropping.shaped #cropbox .h.w{display:none}   /* a shape picked: corners only */
+label.row.off>span{opacity:.5}
 #cropbox .h::after{background:var(--cropc);box-shadow:0 0 0 1px #0b3d1c}
 #cropbox .n::after,#cropbox .s::after{width:22px;height:5px;margin-left:-11px}
 #cropbox .n::after{top:5.5px}#cropbox .s::after{bottom:5.5px}

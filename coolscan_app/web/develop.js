@@ -1,9 +1,9 @@
 'use strict';
 // Re-develop: RAW files made into finished pictures again, with other settings, without the scanner.
-let S = null, lastV = -1, shownFiles = '', shownLook = '', filled = '', cropping = false, drag = null, asked = 0;
+let S = null, lastV = -1, shownFiles = '', shownLook = '', lookDrawn = false, filled = '', cropping = false, drag = null, asked = 0;
 const ticked = new Set();
 const $ = id => document.getElementById(id);
-const FILM_WORDS = {negative: 'Colour negative', positive: 'Slide', kodachrome: 'Kodachrome', mono: 'B&W negative', chromo: 'B&W chromogenic (C-41)'};
+const FILM_WORDS = {negative: 'Colour negative', positive: 'Slide / positive', kodachrome: 'Kodachrome', mono: 'B&W negative', chromo: 'B&W chromogenic (C-41)'};
 const SPACES = ['ProPhoto RGB', 'Adobe RGB (1998)', 'sRGB IEC61966-2.1', 'Apple RGB', 'ColorMatch RGB', 'Bruce RGB', 'Wide Gamut RGB', 'scanner'];
 
 async function api(path, body) {
@@ -79,10 +79,11 @@ function drawFiles() {
 // ---------------------------------------------------------------- 2. how
 function fillForm() {
   const D = dev(), profs = (S.film_profiles || []).map(p => p.name);
-  const want = profs.join('\n') + '|' + S.rolls.join('\n');
+  const want = profs.join('\n') + '|' + S.rolls.join('\n') + '|' + (D.roll_film || '');
   if (want !== filled) {
     filled = want;
-    const fp = $('h-film_profile'); fp.innerHTML = ''; opt(fp, '', 'Each frame on its own');
+    const fp = $('h-film_profile'); fp.innerHTML = ''; opt(fp, '', 'Off: each frame on its own');
+    if (D.roll_film !== undefined) { opt(fp, '@roll', D.roll_film ? 'This roll\'s: ' + D.roll_film : 'This roll\'s (none set in Scanned pictures)'); fp.lastChild.disabled = !D.roll_film; }
     for (const n of profs) opt(fp, n, 'Film profile: ' + n);
     const cs = $('h-colour_space'); if (!cs.options.length) for (const s of SPACES) opt(cs, s, s === 'scanner' ? 'Scanner RGB (Nikon profile)' : s);
     const roll = $('roll'), keep = roll.value || S.settings.roll; roll.innerHTML = '';
@@ -93,21 +94,31 @@ function fillForm() {
     const e = $('h-' + k); if (document.activeElement !== e) e.value = String(D.how[k]);
   }
   $('h-clean').checked = D.how.clean;
+  // film correction: said plainly, since Film correction and Negative tone do nothing on slides
+  const films = new Set(D.how.film ? [D.how.film] : (D.files || []).map(f => f.film || 'negative'));
+  const slides = [...films].filter(f => f === 'positive' || f === 'kodachrome').length, negs = films.size - slides;
+  for (const k of ['film_profile', 'tone']) { $('h-' + k).disabled = !!slides && !negs; $('h-' + k).closest('label').style.opacity = slides && !negs ? .5 : ''; }
+  const fpv = $('h-film_profile').value, fpWords = fpv === '@roll' ? 'on, with this roll\'s film correction from Scanned pictures (' + (D.roll_film || 'none set') + ')' : fpv ? 'on, with the film profile chosen above' : 'off (each frame on its own)';
+  const slideWords = 'no film correction is applied (it is for negatives). Their colours are the scan\'s own; only Restore faded colours changes them. Film correction and Negative tone are not used.';
+  const negWords = 'film correction is ' + fpWords + '. It is put into the file here; Scanned pictures adds none of its own to re-developed pictures.';
+  $('filmnote').textContent = !films.size ? '' : slides && negs ? 'Film correction: slides, ' + slideWords + ' Negatives: ' + negWords
+    : slides ? 'Film correction: these are slides, so ' + slideWords : 'Film correction: for negatives, ' + negWords;
   const kodachrome = D.how.film === 'kodachrome' || (!D.how.film && (D.files || []).some(f => f.film === 'kodachrome'));
   $('kchint').hidden = !(D.how.clean && kodachrome);
   $('extras').checked = D.extras;
+  $('replacerow').hidden = $('replacehint').hidden = D.replace === undefined; $('replace').checked = !!D.replace;
   const words = id => { const e = $(id), o = e.options[e.selectedIndex]; return o ? o.textContent : ''; };
   $('dsum-files').textContent = D.folder ? D.folder.replace(/\/+$/, '').split('/').slice(-2).join(' / ') : 'none chosen';
   $('dsum-how').textContent = [words('h-film'), D.how.clean ? 'dust removed' : 'no dust removal'].join(' · ');
-  $('dsum-save').textContent = D.extras ? 'with the in-between steps' : 'a new folder each run';
+  $('dsum-save').textContent = D.replace ? 'into Scanned pictures, old ones kept' : D.extras ? 'with the in-between steps' : 'a new folder each run';
 }
 for (const k of ['film', 'film_profile', 'tone', 'colour_space', 'restore', 'grain', 'dust_method'])
   $('h-' + k).onchange = () => set({how: {[k]: ['restore', 'grain'].includes(k) ? +$('h-' + k).value : $('h-' + k).value}});
 $('h-clean').onchange = () => set({how: {clean: $('h-clean').checked}});
 $('extras').onchange = () => set({extras: $('extras').checked});
+$('replace').onchange = () => set({replace: $('replace').checked});
 
 // ---------------------------------------------------------------- 3. look
-$('views').addEventListener('click', ev => { const b = ev.target.closest('button'); if (b) set({view: b.dataset.view}); });
 $('b-left').onclick = () => set({frame: {name: dev().current, turns: (curFrame().turns + 1) % 4}});
 $('b-right').onclick = () => set({frame: {name: dev().current, turns: (curFrame().turns + 3) % 4}});
 $('b-crop').onclick = () => { cropping = !cropping; document.body.classList.toggle('cropping', cropping); $('b-crop').setAttribute('aria-pressed', String(cropping)); shownLook = ''; render(); };
@@ -126,40 +137,48 @@ window.addEventListener('mouseup', async ev => {
 });
 $('over').addEventListener('click', ev => { if (!cropping) set({piece: frac(ev)}); });
 $('pieces').addEventListener('click', ev => {
-  const img = ev.target.closest('img'); if (!img) return;
+  // the four boxes choose what the large picture shows; a click on the one already chosen enlarges its piece
+  const fig = ev.target.closest('figure'); if (!fig) return;
+  if (fig.dataset.view !== dev().view) { set({view: fig.dataset.view}); return; }
+  const img = fig.querySelector('img'); if (!img) return;
   $('zoomimg').src = img.src; $('zoomimg').className = 'pixels'; $('zoomcap').textContent = img.alt + ' · twice its size · click or press Esc to close'; $('zoom').showModal();
 });
 $('zoom').addEventListener('click', () => $('zoom').close());
 
 function drawLook() {
-  const D = dev(), has = D.have.length > 0 && !!D.current, f = curFrame();
+  // while another file's pictures are being made the ones on show stay where they are, dimmed: nothing jumps
+  const D = dev(), ready = D.have.length > 0 && !!D.current, has = ready || (!!D.current && lookDrawn), f = curFrame();
+  $('dlook').classList.toggle('making', has && !ready);
   $('nolook').hidden = has; $('over').hidden = !has; $('overhint').hidden = !has; $('pieces').hidden = !has;
   for (const id of ['b-left', 'b-right', 'b-crop']) $(id).disabled = !D.current || (S.dev_job === 're-develop');
   $('b-cropclear').hidden = !f.crop;
   $('lookhint').textContent = D.current ? D.current + (D.stale || S.dev_job === 're-develop preview' ? ' · making the pictures…' : '') : '';
   const notes = $('notes'); const nsig = D.notes.join('|');
   if (notes.dataset.sig !== nsig) { notes.dataset.sig = nsig; notes.innerHTML = ''; for (const n of D.notes) { const p = document.createElement('p'); p.className = 'hint warn'; p.textContent = n; notes.appendChild(p); } }
+  if (!D.current) lookDrawn = false;
+  if (!ready) return;
+  lookDrawn = true;
   const sig = [D.current, D.v, D.view, D.have.join(), f.turns, JSON.stringify(f.crop), cropping, D.piece.join()].join('|');
   if (sig === shownLook) return;
   shownLook = sig;
-  const vbox = $('views'); vbox.innerHTML = '';
-  for (const v of D.views) {
-    const b = document.createElement('button'); b.dataset.view = v; b.textContent = D.view_words[v];
-    b.setAttribute('role', 'tab'); b.setAttribute('aria-pressed', String(v === D.view)); b.disabled = !has; vbox.appendChild(b);
-  }
-  if (!has) return;
+  if (!ready) return;
+  $('overhint').textContent = 'Shown large: ' + D.view_words[D.view] + '. Click a spot to see it at full size in all four versions, below. Click one of the four to show it large; click it again to enlarge its piece.';
   const stamp = encodeURIComponent(D.current) + '-' + D.v + '-' + f.turns;
   $('overimg').src = '/develop/view/' + D.view + '.png?s=' + stamp;
   $('overimg').alt = D.view_words[D.view] + ', ' + D.current;
   const m = $('mark'); m.style.left = 100 * D.piece[0] + '%'; m.style.top = 100 * D.piece[1] + '%'; m.hidden = cropping;
   if (!drag) placeCrop(f.crop);
-  const box = $('pieces'); box.innerHTML = '';
+  const box = $('pieces');
+  if (box.children.length !== D.views.length || [...box.children].some((x, k) => x.dataset.view !== D.views[k])) {
+    box.innerHTML = '';   // the boxes are made once and filled again after that, so they never collapse between pictures
+    for (const v of D.views) { const fig = document.createElement('figure'); fig.appendChild(document.createElement('img')); fig.appendChild(document.createElement('figcaption')); fig.dataset.view = v; box.appendChild(fig); }
+  }
   for (const v of D.views) {
-    const fig = document.createElement('figure'); if (v === D.view) fig.className = 'on';
-    const img = document.createElement('img'); img.alt = D.view_words[v] + ', a piece at full size';
-    img.src = '/develop/piece/' + v + '.png?s=' + stamp + '-' + D.piece.join('-');
-    const cap = document.createElement('figcaption'); cap.textContent = D.view_words[v] + ' · full size';
-    fig.appendChild(img); fig.appendChild(cap); box.appendChild(fig);
+    const fig = box.querySelector('figure[data-view="' + v + '"]'); fig.className = v === D.view ? 'on' : '';
+    fig.dataset.view = v; fig.tabIndex = 0; fig.setAttribute('role', 'button'); fig.setAttribute('aria-pressed', String(v === D.view)); fig.title = v === D.view ? 'Shown large above. Click to enlarge this piece' : 'Show this version large';
+    const img = fig.querySelector('img'); img.alt = D.view_words[v] + ', a piece at full size';
+    const src = '/develop/piece/' + v + '.png?s=' + stamp + '-' + D.piece.join('-'); if (img.getAttribute('src') !== src) img.src = src;
+    const cap = fig.querySelector('figcaption'); cap.textContent = D.view_words[v] + ' · full size' + (v === D.view ? ' · shown large' : '');
   }
 }
 
@@ -177,7 +196,7 @@ function drawResults() {
   if (!res) return;
   const p = document.createElement('p'); p.className = 'hint';
   p.textContent = (res.running ? 'Saving into ' : 'Saved into ') + res.folder + ': ' + res.saved.length + ' file(s)'
-    + (res.took ? ' in ' + res.took : '') + (res.failed.length ? '. Failed: ' + res.failed.join(', ') + ' (see the Activity list)' : '');
+    + (res.took ? ' in ' + res.took : '') + (res.replaced ? '. ' + res.replaced + ' put in Scanned pictures in place of the finished one' + (res.replaced > 1 ? 's' : '') + ' (the earlier kept in Earlier versions)' : '') + (res.failed.length ? '. Failed: ' + res.failed.join(', ') + ' (see the Activity list)' : '');
   box.appendChild(p);
   if (res.saved.length) { const q = document.createElement('p'); q.className = 'hint'; q.textContent = res.saved.join(', '); box.appendChild(q); }
 }

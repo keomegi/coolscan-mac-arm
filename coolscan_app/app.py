@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 
 from .imaging.autocrop import find_picture
+from .settings import film_white_balance
 from .scanner.strip import NUDGE, NUDGE_MOST, Strip, fit_frames, realign_frames
 from .imaging.colour import FILM_PROFILE_LEAST, display_image, shrink
 from .scanner.demo import _Demo
@@ -128,6 +129,7 @@ class App(SettingsMixin, FrameSettingsMixin, RollsMixin, ScanMixin, TestMixin, D
         self.crops = {}             # frame index -> (x0, y0, x1, y1), fractions of the frame as the scanner sees it
         self.crop_auto = set()      # frames whose crop was found by Auto crop (and not changed by hand since)
         self.crop_hand = set()      # frames whose crop was set or cleared by hand: "crop each frame" leaves them alone
+        self.crop_shaped = {}       # frame index -> (shape, the picture auto crop found, the crop auto crop made of it)
         self.frame_exposures = {}   # frame index -> the exposures its picture on screen was scanned with
         self.focus_lock = None      # dict(frame, position, result) from Autofocus
         self.frame_focus = {}       # frame index -> lens position, focused once per frame
@@ -302,6 +304,7 @@ class App(SettingsMixin, FrameSettingsMixin, RollsMixin, ScanMixin, TestMixin, D
             "exposure_lock": self.exposure_lock, "version": self.version,
             "roll_path": (self._short_path(self._base() / self.settings["roll"]) if self.settings["use_roll"]
                           else self._short_path(self._base())) if self.settings["roll"] or not self.settings["use_roll"] else None,
+            "finished_folder": self._finished_name(),
             "film_text": self._film_text(), "roll_number": self._roll_number(self.settings["roll"] or ""),
             "sample_name": self._stem(None, number) + ".tif", "next_number": number,
             "film_in": self.film_in if self.settings["auto_thumbnail"] else None,
@@ -636,7 +639,16 @@ class App(SettingsMixin, FrameSettingsMixin, RollsMixin, ScanMixin, TestMixin, D
             img = np.repeat(np.repeat(img, f, axis=0), f, axis=1)
         return encode_png(img)
 
+    def _scanning_now(self):
+        """The frames a scan is reading at this moment: their crop and turn stay as they are until they are
+        saved (every other frame, saved already or still waiting, can be cropped and turned while a strip is scanned)."""
+        if not self.job:
+            return set()
+        return {it["i"] for it in (getattr(self, "scan_queue", None) or []) if it.get("state") == "scanning"}
+
     def rotate(self, indices, quarter):
+        now = self._scanning_now()
+        indices = [i for i in indices if i not in now]
         for i in indices:
             self.frame_rot[i] = (self.frame_rot.get(i, 0) + quarter) % 4
         self.turnlearn_hand_turn(indices)   # kept to learn from (turnlearning.py)
@@ -660,6 +672,7 @@ class App(SettingsMixin, FrameSettingsMixin, RollsMixin, ScanMixin, TestMixin, D
         self.previews, self.preview_info, self.preview_raw = {}, {}, {}
         self.frame_source, self.frame_saved, self.crops = {}, {}, {}
         self.crop_auto, self.crop_hand = set(), set()
+        self.crop_shaped = {}
         self.frame_exposures = {}
         self.preview_skipped = {}   # frame index -> {"af": False, "ae": False}: what its preview left out
 
@@ -699,23 +712,41 @@ class App(SettingsMixin, FrameSettingsMixin, RollsMixin, ScanMixin, TestMixin, D
         for i, (tile, w, h) in self._thumb_tiles().items():
             self._show(i, tile, "thumbnail", f"from the thumbnail pass, {w}x{h} px")
 
-    def auto_crop(self, i, quiet=False, save=True):
-        """Auto crop: find the picture inside frame i on its picture on screen (thumbnail, preview or
-        scan) and crop to it, leaving out the film's edges, the holder and the gap between frames."""
-        d = self.discovery
-        if d is None or not 0 <= i < len(d.frames):
-            return {"ok": False}
+    def _picture_rect(self, i):
+        """Where auto crop finds the picture inside frame i (a free crop), or None; and the frame's
+        width / height in pixels."""
         planes = self.preview_raw.get(i) or {}
         colours = [p for k, p in planes.items() if k in ("red", "green", "blue", "gray", "grey")] or list(planes.values())
+        aspect = 1.5
         try:
+            rows, cols = colours[0].shape[:2]
+            aspect = cols / rows
             rule = find_picture(colours)
             learned = self.learned_crop(colours, rule, self._film(), raw=True)
             rect = self._auto_crop_options(learned or rule, trim=learned is None)
         except Exception:  # noqa: BLE001 - an extra: never in the way of scanning
             traceback.print_exc()
             rect = None
+        return rect, aspect
+
+    def auto_crop(self, i, quiet=False, save=True, shape=None):
+        """Auto crop: find the picture inside frame i on its picture on screen (thumbnail, preview or
+        scan) and crop to it, leaving out the film's edges, the holder and the gap between frames.
+        With a crop shape (the one given, else the default in Settings): the crop of that shape inside
+        the picture found, placed the way the person places that shape (croplearning.py)."""
+        d = self.discovery
+        if d is None or not 0 <= i < len(d.frames):
+            return {"ok": False}
+        rect, aspect = self._picture_rect(i)
+        shape, shaped_as_learned = self.crop_shape_of(shape), False
+        self.crop_shaped.pop(i, None)
+        if shape != "free" and self.preview_raw.get(i):
+            base = rect
+            rect, shaped_as_learned = self.shaped_crop(base, shape, aspect, self._turns(i))
+            if rect is not None:
+                self.crop_shaped[i] = (shape, base, rect)
         if not save:   # only where it would crop: the Crop button's starting box, kept with Done
-            return {"ok": True, "found": rect is not None, "rect": rect}
+            return {"ok": True, "found": rect is not None, "rect": rect, "shape": shape, "shape_learned": shaped_as_learned}
         if rect is None:
             if i in self.crop_auto:   # an earlier guess the better picture does not bear out
                 self.crops.pop(i, None)
@@ -726,7 +757,7 @@ class App(SettingsMixin, FrameSettingsMixin, RollsMixin, ScanMixin, TestMixin, D
             self.crops[i] = rect
             self.crop_auto.add(i)
             self.crop_hand.discard(i)
-            if hasattr(self, "croplearn_scan_auto"):
+            if hasattr(self, "croplearn_scan_auto") and i not in self.crop_shaped:
                 self.croplearn_scan_auto(i, rect)   # the first crop step (croplearning.py)
             if not quiet:
                 self.say(f"frame {i + 1}: auto crop keeps {rect[2] - rect[0]:.0%} x {rect[3] - rect[1]:.0%} of the frame")
@@ -770,11 +801,40 @@ class App(SettingsMixin, FrameSettingsMixin, RollsMixin, ScanMixin, TestMixin, D
             with self.lock:
                 self.version += 1
 
-    def set_crop(self, i, rect):
-        """Keep (or with None, drop) the part of frame i to save. Fractions of the frame, as the scanner sees it."""
+    def _crop_made(self, i, shape):
+        """A crop of frame i kept by hand. One of a shape teaches that shape (unless it is auto crop's
+        own box, kept as it was); a free one teaches where the picture's edges are."""
+        from .imaging import cropshape
+        rect = self.crops[i]
+        proposed = self.crop_shaped.get(i)
+        base, aspect = None, None
+        if shape != "free":
+            if proposed and proposed[0] == shape:
+                base = proposed[1]
+                planes = self.preview_raw.get(i) or {}
+                p = next(iter(planes.values()), None)
+                aspect = p.shape[1] / p.shape[0] if p is not None else None
+            if aspect is None:
+                base, aspect = self._picture_rect(i)
+        if shape != "free" and aspect and cropshape.matches(rect, shape, aspect):
+            if not (proposed and proposed[0] == shape and cropshape.same(proposed[2], rect)):
+                self.shape_learn(shape, base, rect, aspect, self._turns(i), f"frame {i + 1}")
+            self.crop_shaped[i] = (shape, base, rect)
+        else:
+            self.crop_shaped.pop(i, None)
+            self.croplearn_hand_crop(i, rect)   # kept to learn from (Additional settings)
+
+    def set_crop(self, i, rect, shape=None):
+        """Keep (or with None, drop) the part of frame i to save. Fractions of the frame, as the scanner sees it.
+        shape: the crop shape chosen as it was made ("free" when none is given)."""
         d = self.discovery
         if d is None or not 0 <= i < len(d.frames):
             return {"ok": False}
+        if i in self._scanning_now():
+            return {"ok": False, "busy": True, "error": f"Frame {i + 1} is being scanned right now; crop it when it is saved."}
+        shape = self.crop_shape_of(shape or "free")
+        if not rect:
+            self.crop_shaped.pop(i, None)
         self.crops.pop(i, None)
         self.crop_auto.discard(i)   # set by hand from here on: "crop each frame" leaves it alone
         self.crop_hand.add(i)
@@ -784,7 +844,7 @@ class App(SettingsMixin, FrameSettingsMixin, RollsMixin, ScanMixin, TestMixin, D
             y0, y1 = sorted((y0, y1))
             if x1 - x0 >= 0.05 and y1 - y0 >= 0.05:
                 self.crops[i] = (round(x0, 4), round(y0, 4), round(x1, 4), round(y1, 4))
-                self.croplearn_hand_crop(i, self.crops[i])   # kept to learn from (Additional settings)
+                self._crop_made(i, shape)
                 self.turnlearn_hand_crop(i)   # its turn was kept on purpose: learned from too
         self._edit_saved([i])
         with self.lock:
@@ -812,7 +872,8 @@ class App(SettingsMixin, FrameSettingsMixin, RollsMixin, ScanMixin, TestMixin, D
             rel = [(x0 - s0[0]) / w, (y0 - s0[1]) / h, (x1 - s0[0]) / w, (y1 - s0[1]) / h]
             rel = _turn_rect(rel, last.get("turns") or 0)      # the file was saved turned this way
             k = (self._turns(i) - (last.get("turns") or 0)) % 4  # turned since
-            edit = tidy_edit({"turns": k, "crop": _turn_rect(rel, k)})
+            edit = tidy_edit({"turns": k, "crop": _turn_rect(rel, k),
+                              "shape": self.crop_shaped[i][0] if i in self.crop_shaped and self.crops.get(i) else None})
             try:
                 folder = Path(last["folder"])
                 key = str(folder.relative_to(self._lib_base())) if folder != self._lib_base() else ""
@@ -858,8 +919,11 @@ class App(SettingsMixin, FrameSettingsMixin, RollsMixin, ScanMixin, TestMixin, D
         return [np.ascontiguousarray(p[r0:r1, c0:c1]) for p in planes]
 
     def _lock_wb(self):
+        # the film's own choice is left to the driver (None), exactly as "Film default" used to be
         wb = self.settings["white_balance"]
-        return None if wb == "film" else (wb == "lock")
+        if wb not in ("lock", "unlock") or wb == film_white_balance(self.settings["film"]):
+            return None
+        return wb == "lock"
 
     def _format(self):
         return self.settings["format"] or None
@@ -903,6 +967,13 @@ class App(SettingsMixin, FrameSettingsMixin, RollsMixin, ScanMixin, TestMixin, D
         d = Strip(d)
         self.discovery = d
         _keep_thumbnail(d)
+        try:                          # the driver's frames on top of one another: laid out again from the gaps
+            note = d.rebuild()
+        except Exception:  # noqa: BLE001 - an extra: the driver's frames are always there to fall back on
+            traceback.print_exc()
+            note = ""
+        if note:
+            self.say(f"frames: {note}")
         self._place_frames(quiet=False)
         self.strip_id += 1
         self.medium_seen = self._medium(s)

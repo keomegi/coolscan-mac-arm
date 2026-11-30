@@ -31,7 +31,7 @@ const FORMAT_NAMES = {'135': '35 mm', half: 'Half frame', IX240: 'APS (IX240)', 
 const keys = ['film', 'format', 'preview_dpi', 'invert_preview', 'rotate180', 'focus_mode', 'focus_position', 'exposure_mode',
   'white_balance', 'dpi', 'samples', 'clean', 'negatives', 'archive', 'outdir', 'basename', 'digits', 'start', 'photo_date',
   'colour_space', 'name_date', 'tone', 'stop_on_errors', 'eject_after', 'scan_log', 'auto_thumbnail', 'dust_method', 'grain',
-  'restore', 'notify_mac', 'notify_shortcut', 'notify_ntfy', 'multi_exposure', 'crop_scan', 'auto_crop', 'use_roll', 'overwrite', 'frame_auto', 'show_frame_offset', 'auto_crop_trim', 'auto_crop_sides', 'notify_on', 'log_days', 'appearance', 'app_icon', 'archive_default', 'auto_crop_learn', 'crop_learn_delete_after', 'auto_turn', 'auto_turn_learn', 'preview_af', 'preview_ae', 'show_rotate180', 'auto_preview', 'superfine'];
+  'restore', 'notify_mac', 'notify_shortcut', 'notify_ntfy', 'multi_exposure', 'crop_scan', 'auto_crop', 'use_roll', 'overwrite', 'frame_auto', 'show_frame_offset', 'auto_crop_trim', 'auto_crop_sides', 'crop_shape', 'notify_on', 'log_days', 'appearance', 'app_icon', 'archive_default', 'auto_crop_learn', 'crop_learn_delete_after', 'auto_turn', 'auto_turn_learn', 'preview_af', 'preview_ae', 'show_rotate180', 'auto_preview', 'superfine'];
 keys.forEach(k => { const e = $('s-' + k); e.addEventListener('change', () => api('/api/settings', {[k]: e.type === 'checkbox' ? e.checked : e.value})); });
 
 // ---------------------------------------------------------------- the bar: scanner and main actions
@@ -367,7 +367,7 @@ async function startCrop() {
   const i = cur, t = tile(i);
   let r = cropOnScreen(t);
   if (!r) {   // no crop yet: the box starts where auto crop puts it
-    try { const a = await api('/api/autocrop', {frame: i, save: false}); if (a && a.rect) r = cropOnScreen({crop: a.rect, turns: t.turns}); } catch (e) { /* the whole frame then */ }
+    try { const a = await api('/api/autocrop', {frame: i, save: false, shape: cropShape}); if (a && a.rect) r = cropOnScreen({crop: a.rect, turns: t.turns}); } catch (e) { /* the whole frame then */ }
     if (cur !== i) return;
   }
   setCropping(true); pend = r || WHOLE.slice(); render(true);
@@ -392,9 +392,15 @@ function dragRect() {
 const MIN_CROP = 0.05;  // the smallest crop the app keeps, as a fraction of the frame
 // The crop's shape. Boxes are kept as fractions of the picture, so a shape of w:h in pixels is
 // w/h divided by the picture's own width/height in fractions. "Same as the frame" is the picture's shape.
-let cropShape = 'free';
-try { cropShape = localStorage.getItem('coolscan.cropshape') || 'free'; } catch (e) { /* fine */ }
-$('cropratio').value = cropShape; if ($('cropratio').value !== cropShape) { cropShape = 'free'; $('cropratio').value = 'free'; }
+// The Shape box starts at the default shape (Settings, Crop) and goes back to it when that is changed;
+// a shape picked in the box stays until then or until the app is opened again.
+let cropShape = 'free', shapeDefault = null;
+function syncShape() {
+  const d = (S && S.settings && S.settings.crop_shape) || 'free';
+  if (d === shapeDefault) return;
+  shapeDefault = d; $('cropratio').value = d;
+  cropShape = $('cropratio').value === d ? d : 'free'; $('cropratio').value = cropShape;
+}
 function picAspect() { const r = $('big').getBoundingClientRect(); return r.width && r.height ? r.width / r.height : 1.5; }
 // the pixel shape to keep (width / height), or null; wide: whether the box is wider than tall
 function keptShape(wide, exact) {
@@ -424,15 +430,22 @@ function shapedAround(r, px) {
 }
 async function saveCrop(r) {
   const k = tile(cur).turns || 0, a = toScanner([r[0], r[1]], k), b = toScanner([r[2], r[3]], k);
-  await api('/api/crop', {frame: cur, rect: [a[0], a[1], b[0], b[1]]});
+  const res = await api('/api/crop', {frame: cur, rect: [a[0], a[1], b[0], b[1]], shape: cropShape});
+  if (res && res.error) say(res.error);
 }
 function cropNow() { const t = tile(cur); return cur === null || !t.src ? null : boxOnScreen(t); }
 // a new box: while Crop is open it is only shown (Done keeps it)
 function setBox(r) { if (cropping) { pend = r; render(true); } else saveCrop(r); }
 $('cropratio').onchange = () => {
-  cropShape = $('cropratio').value; try { localStorage.setItem('coolscan.cropshape', cropShape); } catch (e) { /* fine */ }
-  const r = cropNow(), px = r && keptShape(pxShape(r) >= 1);
-  if (r && px) setBox(shapedAround(r, px)); else render(true);
+  cropShape = $('cropratio').value;
+  const r = cropNow(), px = r && keptShape(pxShape(r) >= 1), i = cur;
+  if (!r || !px) { render(true); return; }
+  // a shape picked: auto crop to that shape, placed the way you place that shape (else the largest box in the middle)
+  api('/api/autocrop', {frame: i, save: false, shape: cropShape}).then(a => {
+    if (cur !== i || cropShape !== $('cropratio').value) return;
+    const t = tile(i), box = a && a.rect && cropOnScreen({crop: a.rect, turns: t.turns});
+    setBox(box || shapedAround(r, px));
+  }).catch(() => { if (cur === i) setBox(shapedAround(r, px)); });
 };
 $('b-cropswap').onclick = () => {
   const r = cropNow(); if (!r) return;
@@ -665,28 +678,30 @@ function drawTiles() {
 
 // moving a frame's window along the strip by hand: +1 = later along the strip = to the right on the
 // thumbnail as the scanner sends it, so to the left on screen when every frame is turned 180°
-async function nudge(screenDir, reset) {
+async function nudge(screenDir, reset, big) {
   if (cur === null) return;
-  const steps = screenDir * (S.settings.rotate180 ? -1 : 1);
+  const steps = screenDir * (S.settings.rotate180 ? -1 : 1) * (big ? 10 : 1);
   const r = await api('/api/nudge', reset ? {frame: cur, reset: true} : {frame: cur, steps});
   if (r && r.busy) $('posinfo').textContent = 'Wait until the scan finishes.';
 }
-$('b-nudgel').onclick = () => nudge(-1); $('b-nudger').onclick = () => nudge(1); $('b-nudge0').onclick = () => nudge(0, true);
+$('b-nudgel').onclick = (e) => nudge(-1, false, e.shiftKey); $('b-nudger').onclick = (e) => nudge(1, false, e.shiftKey); $('b-nudge0').onclick = () => nudge(0, true);
+$('b-nudgell').onclick = () => nudge(-1, false, true); $('b-nudgerr').onclick = () => nudge(1, false, true);
 // every frame on the strip together (the frames were all put a bit too far one way); Shift = 5 presses
-async function nudgeStrip(screenDir, reset, ev) {
-  const steps = screenDir * (S.settings.rotate180 ? -1 : 1) * (ev && ev.shiftKey ? 5 : 1);
+async function nudgeStrip(screenDir, reset, ev, big) {
+  const steps = screenDir * (S.settings.rotate180 ? -1 : 1) * (big ? 10 : ev && ev.shiftKey ? 5 : 1);
   const r = await api('/api/nudge', reset ? {strip: true, reset: true} : {strip: true, steps});
   if (r && r.busy) $('posinfo').textContent = 'Wait until the scan finishes.';
 }
 $('b-stripl').onclick = (e) => nudgeStrip(-1, false, e); $('b-stripr').onclick = (e) => nudgeStrip(1, false, e);
 $('b-strip0').onclick = () => nudgeStrip(0, true);
+$('b-stripll').onclick = (e) => nudgeStrip(-1, false, e, true); $('b-striprr').onclick = (e) => nudgeStrip(1, false, e, true);
 function drawStripOffset(busy) {   // by the frames: every frame on the strip together, like Nikon Scan's Strip Film Offset
   const w0 = tile(0).window, on = !!S.settings.show_frame_offset && !!w0 && !!S.thumb;
   $('stripoff').hidden = !on; if (!on) return;
   const v = Math.round(w0.strip_moved || 0) * (S.settings.rotate180 ? -1 : 1);
   $('stripoffval').textContent = (v > 0 ? '+' : '') + v + '%';
   $('b-strip0').hidden = !w0.strip_shift;
-  for (const id of ['b-stripl', 'b-stripr', 'b-strip0']) $(id).disabled = busy;
+  for (const id of ['b-stripll', 'b-stripl', 'b-stripr', 'b-striprr', 'b-strip0']) $(id).disabled = busy;
 }
 function drawFramePos(t, busy) {
   drawStripOffset(busy);
@@ -695,10 +710,11 @@ function drawFramePos(t, busy) {
   const flip = S.settings.rotate180 ? -1 : 1;
   const m = Math.round(w.moved || 0), dir = (w.shift || 0) * flip;
   $('posinfo').textContent = [w.fitted ? 'placed on the gaps' : w.realigned ? 'moved off the gap onto its own picture'
+      : w.rebuilt ? 'laid out again from the gaps (the scanner\'s frames overlapped)'
       : (S.settings.frame_auto ? 'no clear gap: where the scanner put it' : 'where the scanner put it'),
     w.shift ? 'moved ' + Math.abs(m) + '% ' + (dir > 0 ? 'right' : 'left') : ''].filter(Boolean).join(' · ');
   $('b-nudge0').hidden = !w.shift;
-  for (const id of ['b-nudgel', 'b-nudger', 'b-nudge0']) $(id).disabled = busy;
+  for (const id of ['b-nudgell', 'b-nudgel', 'b-nudger', 'b-nudgerr', 'b-nudge0']) $(id).disabled = busy;
 }
 function drawViewer(busy) {
   const t = cur !== null ? tile(cur) : {}, has = !!t.src;
@@ -722,8 +738,13 @@ function drawViewer(busy) {
   if (has && fp) { const q = toScreen(fp, t.turns || 0); mark.style.left = q[0] * 100 + '%'; mark.style.top = q[1] * 100 + '%'; }
   $('b-cropclear').hidden = !(cropping && t.crop);
   $('croptools').hidden = !(has && cropping);
-  for (const id of ['b-crop', 'b-zoom']) $(id).disabled = !has;
-  $('b-sharper').disabled = busy || cur === null; $('b-rl').disabled = $('b-rr').disabled = busy || !S.frames.length || cropping;
+  // while a strip is scanned, frames saved already (and those still waiting) can be cropped and turned;
+  // only the frame being read at that moment cannot
+  const now = S.job === 'scan' ? (S.queue || []).filter(it => it.state === 'scanning').map(it => it.i) : [];
+  const held = busy && (S.job !== 'scan' || targets().some(i => now.includes(i)));
+  $('b-zoom').disabled = !has; $('b-crop').disabled = !has || (cur !== null && now.includes(cur) && !cropping);
+  $('b-crop').title = cur !== null && now.includes(cur) ? 'This frame is being scanned right now; crop it when it is saved' : 'Crop: the box starts where auto crop puts it; drag its sides and corners, then Done (C)';
+  $('b-sharper').disabled = busy || cur === null; $('b-rl').disabled = $('b-rr').disabled = held || !S.frames.length || cropping;
   const th = t.turn_hint, vt = $('vturn');
   vt.hidden = !(th && cur !== null && (th.applied ? th.turn : th.quarter));
   if (!vt.hidden) {
@@ -737,7 +758,7 @@ function drawViewer(busy) {
   sv.textContent = cropping ? 'Drag a side or corner of the box to choose the part to save, or its middle to move it, then press Done. The crop is used when this frame is scanned.'
     : [saved.length ? 'Saved from this frame: ' + saved.map(s => s.files.join(', ') + ' (' + clock(s.took) + ')').join(' · ')
          + '. Crop and turn it here and the change is kept for the saved picture, as in Scanned pictures: the file stays as it is. Press Scan to scan it again with the new crop.' : '',
-       t.crop ? (S.settings.archive ? 'Cropped: only the marked part is saved in Positive (Archive mode scans the whole frame, and its RAW file keeps it).'
+       t.crop ? (S.settings.archive ? 'Cropped: only the marked part is saved in ' + (S.finished_folder || 'Finished') + ' (Archive mode scans the whole frame, and its RAW file keeps it).'
                  : S.settings.crop_scan ? 'Cropped: only the marked part is scanned and saved, which is quicker.'
                  : 'Cropped: only the marked part is saved (the whole frame is scanned).')
          + (t.crop_auto ? ' The crop was found automatically.' : '') + ' Drag its sides or corners to change it.' : ''].filter(Boolean).join(' ');
@@ -750,7 +771,7 @@ function drawSummaries(st) {
   $('sum-film').textContent = optionText('s-film');
   $('sum-roll').textContent = (st.roll || '').split(' - ')[0] + (S.next_number ? ' · next file ' + String(S.next_number).padStart(+st.digits || 3, '0') : '');
   $('sum-scan').textContent = st.dpi + ' dpi' + (st.clean && st.film !== 'mono' ? ' · dust removal' : '') + (st.samples > 1 ? ' · ' + st.samples + 'x' : '') + (+st.multi_exposure ? ' · Multi-Exposure' : '') + (+st.grain ? ' · grain ' + st.grain : '');
-  $('sum-save').textContent = (st.archive ? 'RAW + Positive' : optionText('s-negatives')) + ' · ' + (st.colour_space === 'scanner' ? 'Scanner RGB' : st.colour_space.split(' ')[0]);
+  $('sum-save').textContent = (st.archive ? 'RAW + Finished' : optionText('s-negatives')) + ' · ' + (st.colour_space === 'scanner' ? 'Scanner RGB' : st.colour_space.split(' ')[0]);
   $('sum-names').textContent = S.sample_name;
   $('sum-focus').textContent = st.focus_mode === 'same' || st.exposure_mode === 'same' ? 'kept from Calibrate' : optionText('s-focus_mode') + ' · ' + optionText('s-exposure_mode').toLowerCase();
   $('sum-preview').textContent = st.preview_dpi + ' dpi' + (st.auto_thumbnail ? ' · automatic' : '');
@@ -759,7 +780,7 @@ function drawSummaries(st) {
   const ways = [st.notify_mac ? 'banner' : '', st.notify_shortcut ? 'shortcut' : '', st.notify_ntfy ? 'ntfy' : ''].filter(Boolean);
   const logs = +st.log_days ? 'logs ' + st.log_days + ' days' : 'logs kept';
   $('archtoggle').classList.toggle('on', !!st.archive);
-  $('archsub').textContent = st.archive ? 'RAW + Positive' : 'Off · one finished picture';
+  $('archsub').textContent = st.archive ? 'RAW + Finished' : 'Off · one finished picture';
   $('sum-extra').textContent = (st.archive_default ? 'starts in Archive mode · ' : '') + (st.auto_crop_learn ? '' : 'crop learning off · ') + (!S.notify ? '' : (st.notify_on ? 'notifications: ' + (ways.join(', ') || 'none picked') : 'notifications off') + ' · ') + logs;
   drawCache(S.cache);
   const L = S.logs;
@@ -771,6 +792,15 @@ function drawSummaries(st) {
 // keeps what that scan started with, even if a setting is changed meanwhile (the change is for the next one)
 let setFrozen = null;
 // the words a select on the left shows for a value (not the value it shows now: a frame can have its own)
+// white balance: the choice the driver uses for a film type by itself (nkscan's README)
+function filmWb(film) { return film === 'negative' || film === 'chromo' ? 'unlock' : 'lock'; }
+function drawWbLabels(st) {   // "(film default)" after the film's own choice, here and in a frame's own settings
+  const def = filmWb(st.film);
+  for (const id of ['s-white_balance', 'fs-white_balance']) { const e = $(id); if (!e) continue;
+    for (const o of e.options) { if (o.value !== 'lock' && o.value !== 'unlock') continue;
+      const t = o.textContent.replace(' (film default)', '') + (o.value === def ? ' (film default)' : '');
+      if (o.textContent !== t) o.textContent = t; } }
+}
 function textOf(k, v) {
   if (k === 'clean') return v ? 'on' : 'off';
   if (k === 'dpi') return v + ' dpi';
@@ -796,8 +826,8 @@ function scanSettings(st) {
     +st.grain ? 'grain ' + st.grain : '', +st.restore ? 'colour restore ' + textOf('restore', st.restore).toLowerCase() : '',
     'focus: ' + textOf('focus_mode', st.focus_mode).toLowerCase(),
     'exposure: ' + (st.exposure_mode === 'same' ? 'kept' : 'auto'),
-    st.white_balance !== 'film' ? 'white balance: ' + textOf('white_balance', st.white_balance).toLowerCase() : '',
-    st.archive ? 'Archive (RAW + Positive)' : slide ? '' : 'negatives as ' + textOf('negatives', st.negatives).toLowerCase(),
+    st.white_balance !== filmWb(st.film) ? 'white balance: ' + textOf('white_balance', st.white_balance).toLowerCase() : '',
+    st.archive ? 'Archive (RAW + Finished)' : slide ? '' : 'negatives as ' + textOf('negatives', st.negatives).toLowerCase(),
     st.film === 'negative' && st.tone !== 'flat' ? 'tone: ' + textOf('tone', st.tone).toLowerCase() : '',
     st.colour_space === 'scanner' ? 'scanner RGB' : st.colour_space.split(' ')[0],
     st.auto_crop ? 'auto crop' : '',
@@ -918,6 +948,7 @@ $('fs-reset').onclick = () => api('/api/framesettings', {frames: frameSetsTarget
 
 function render(force) {
   if (!S) return;
+  syncShape();
   $('notifyopts').hidden = !S.notify; $('notifymissing').hidden = !!S.notify; $('notifyways').hidden = $('notifyhow').hidden = !S.settings.notify_on; drawClears();
   const st = S.settings, c = S.caps, busy = !!S.job;
   // ticks and the frame looked at belong to one strip: another strip, or fewer frames, and they go
@@ -955,6 +986,7 @@ function render(force) {
   if (c && c.model && c.model !== 'LS-40') {   // the timing was measured on an LS-40: say so on other models (the LS-40's text is left as it is)
     const pv = $('pvhelp'); if (pv.textContent.includes('your LS-40')) pv.innerHTML = pv.innerHTML.replace('your LS-40', 'an LS-40 (yours is an ' + c.model + ')');
   }
+  drawWbLabels(st);
   $('negrow').hidden = !!st.archive; $('cropscanrow').hidden = !!st.archive; $('dustrow').hidden = !st.clean || st.film === 'mono';
   $('cleanrow').hidden = st.film === 'mono'; $('monohint').hidden = st.film !== 'mono'; $('kchint').hidden = st.film !== 'kodachrome';
 
@@ -983,12 +1015,12 @@ function render(force) {
     if (rp.dataset.v !== want) { rp.innerHTML = ''; for (const n of S.rolls) { const o = document.createElement('option'); o.value = n; o.textContent = n; rp.appendChild(o); } rp.dataset.v = want; }
     rp.value = st.roll || '';
   }
-  $('rollfilm').textContent = (S.film_text ? ('Film: ' + S.film_text) : 'No film details') + (st.film_camera ? ' · Camera: ' + st.film_camera : '') + ' · saving in ' + (S.roll_path || '') + (st.archive ? ' (RAW/ and Positive/)' : '');
+  $('rollfilm').textContent = (S.film_text ? ('Film: ' + S.film_text) : 'No film details') + (st.film_camera ? ' · Camera: ' + st.film_camera : '') + ' · saving in ' + (S.roll_path || '') + (st.archive ? ' (RAW/ and ' + (S.finished_folder || 'Finished') + '/)' : '');
   if (document.activeElement !== $('rollno') && $('rollnodlg').hidden) $('rollno').value = S.roll_number || '';
   const dsc = $('rolldesc'); if (document.activeElement !== dsc && Date.now() > descHold) dsc.value = st.film_description || '';
   document.body.classList.toggle('noroll', !st.use_roll);
-  $('savewhere').textContent = 'Saving in ' + (S.roll_path || st.outdir) + (st.archive ? ' (RAW/ and Positive/)' : '');
-  $('nameex').textContent = 'Next file: ' + (st.archive ? 'RAW/ and Positive/' : '') + S.sample_name;
+  $('savewhere').textContent = 'Saving in ' + (S.roll_path || st.outdir) + (st.archive ? ' (RAW/ and ' + (S.finished_folder || 'Finished') + '/)' : '');
+  $('nameex').textContent = 'Next file: ' + (st.archive ? 'RAW/ and ' + (S.finished_folder || 'Finished') + '/' : '') + S.sample_name;
 
   // saved settings
   if (S.preset) lastPreset = S.preset;
@@ -1022,6 +1054,11 @@ function render(force) {
     el ? 'Exposure: ' + Object.entries(el.exposures).map(([k, v]) => k[0].toUpperCase() + ' ' + v).join(', ') + (el.infrared ? ' (with IR)' : '') + (el.frame != null ? ' from frame ' + (el.frame + 1) : '') + '.'
       : 'Exposure: not set yet.'].join(' ');
 
+  // a slide or other positive film is never inverted: the switch is off and cannot be changed (its saved value stays for negatives)
+  { const pos = st.film === 'positive' || st.film === 'kodachrome', iv = $('s-invert_preview');
+    iv.disabled = pos; if (pos) iv.checked = false;
+    iv.closest('label').title = pos ? 'Slide / positive and Kodachrome film is a positive already: nothing is inverted' : ''; iv.closest('label').classList.toggle('off', pos); }
+  document.body.classList.toggle('shaped', cropShape !== 'free');   // a shape picked: the crop box is resized by its corners only
   drawTiles(); drawStripTurn(); drawFilmWarn(); drawQueue(); drawViewer(busy); drawSummaries(st); drawSetLine(st); drawFrameSets();
   if (force || S.version !== lastV) lastV = S.version;
   drawLog();
@@ -1098,6 +1135,7 @@ async function croplearnShow() {
   let r;
   try { r = await (await fetch('/api/croplearn')).json(); } catch (e) { return; }
   $('croplearnmsg').textContent = (r.on ? '' : 'Learning is off. ') + (r.text || '');
+  $('cropshapemsg').textContent = (r.shapes || []).length ? 'What it knows of your shapes. ' + r.shapes.map(x => x.name + ': ' + x.text + '.').join(' ') : '';
   $('b-croplearn').disabled = !!r.busy;
   $('b-croplearn').textContent = r.busy ? 'Learning…' : 'Learn from my crops';
   clearTimeout(learnTimer);

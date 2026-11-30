@@ -12,6 +12,7 @@ import time
 import traceback
 from pathlib import Path
 
+from .imaging import cropshape
 from .imaging.croplearn import CropLearner, MIN_PICTURES
 
 
@@ -20,6 +21,7 @@ class CropLearningMixin:
         self.croplearn = CropLearner()
         self.croplearn_session = time.strftime("%Y%m%d-%H%M%S")
         self._croplearn_thread = None
+        self.cropshapes = cropshape.ShapeMemory(self.croplearn.store)   # what is wanted of each crop shape
 
     def _croplearn_on(self):
         return bool(self.settings.get("auto_crop_learn", True))
@@ -30,6 +32,44 @@ class CropLearningMixin:
         than the rule): then the rule's crop stands. Used whether or not learning is on: the switch
         only stops keeping and learning from the person's own crops. planes: colour planes, 0..65535."""
         return self.croplearn.crop(planes, rule_rect, film, raw)
+
+    # -- a crop kept to a shape (imaging/cropshape.py)
+    def crop_shape_of(self, shape=None):
+        """The shape asked for, or with none asked for the default one (Settings, Crop)."""
+        return cropshape.tidy_shape(self.settings.get("crop_shape") if shape is None else shape)
+
+    def shaped_crop(self, base, shape, aspect, turns=0):
+        """The crop of `shape` for a picture found at `base` (None: the whole frame), placed the way the
+        person places that shape once they have shown it. base and the answer are on the picture as it
+        is kept, which the person sees turned `turns` quarters to the left; aspect: its width / height
+        in pixels as kept. Returns (rect or None, placed as learned or not)."""
+        k = turns % 4
+        try:
+            a = 1 / aspect if k % 2 else aspect
+            seen = cropshape.turn_rect(base, k) if base else None
+            rect, learned = self.cropshapes.crop(seen, shape, a)
+            if rect is None or cropshape.same(rect, cropshape.WHOLE):
+                return None, False
+            return tuple(round(v, 4) for v in cropshape.turn_rect(rect, 4 - k)), learned
+        except Exception:  # noqa: BLE001 - an extra: never in the way of scanning
+            traceback.print_exc()
+            return None, False
+
+    def shape_learn(self, shape, base, rect, aspect, turns=0, name=""):
+        """A crop of `shape` moved or resized by hand: remembered for that shape (whether or not
+        "Auto crop learns from my crops" is on decides it, like the free crops)."""
+        if not self._croplearn_on():
+            return 0
+        k = turns % 4
+        try:
+            a = 1 / aspect if k % 2 else aspect
+            n = self.cropshapes.add(shape, cropshape.turn_rect(base, k) if base else None, cropshape.turn_rect(rect, k), a)
+        except Exception:  # noqa: BLE001
+            traceback.print_exc()
+            return 0
+        if n:
+            self.say(f"crop shape {cropshape.NAMES[cropshape.tidy_shape(shape)]}: your crop{' of ' + name if name else ''} is remembered ({n} so far)")
+        return n
 
     # -- keeping crops to learn from
     def croplearn_hand_crop(self, i, rect):
@@ -63,12 +103,12 @@ class CropLearningMixin:
         except Exception:  # noqa: BLE001
             traceback.print_exc()
 
-    def croplearn_note_auto(self, path, rect):
+    def croplearn_note_auto(self, path, rect, step=True):
         """Auto crop proposed this crop for a Library picture: if it is kept unchanged, it is not learned from
         (else the models would learn from their own guesses, including the bulk Auto crop's)."""
         try:
             self.croplearn.note_auto(path, rect)
-            if self._croplearn_on():
+            if step and self._croplearn_on():   # (a crop kept to a shape is no step towards the picture's edges)
                 self.croplearn.note_step("lib:" + self.croplearn._path_key(path), rect, "auto", Path(path).name)
         except Exception:  # noqa: BLE001
             traceback.print_exc()
@@ -134,6 +174,7 @@ class CropLearningMixin:
     def croplearn_reset(self):
         """Settings' "Reset to default": back to the crop model that came with the app."""
         res = self.croplearn.reset_to_shipped()
+        self.cropshapes.forget()   # and what was learned about each crop shape
         if res.get("ok"):
             self.say("auto crop learning: reset to the model that came with the app")
             with self.lock:
@@ -148,6 +189,8 @@ class CropLearningMixin:
             rep["pictures_kept"] = {"files": pk["files"] + tk["files"], "mb": round(pk["mb"] + tk["mb"], 2)}
         rep["on"] = self._croplearn_on()
         rep["least"] = MIN_PICTURES
+        rep["shape_default"] = self.crop_shape_of()
+        rep["shapes"] = self.cropshapes.report()
         return rep
 
     # -- the film of a Library picture (its scan note, or its RAW file's)

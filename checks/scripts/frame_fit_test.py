@@ -124,7 +124,7 @@ app.session.scan_frame = lambda frame, *a, **kw: (calls.append(tuple(frame)), re
 app.preview([1])
 check("a pass over the frame reads the moved window", calls and calls[-1] == tuple(d.frames[1]), str(calls[-1:]))
 app.nudge_frame(1, 1000)
-check("the presses are capped at 50% (half a picture)", d.shift[1] == 50, str(d.shift))
+check("the presses are capped at 100% (a whole picture)", d.shift[1] == 100, str(d.shift))
 app.nudge_frame(1, reset=True)
 check("reset puts it back", d.frames[1] == before and 1 not in d.shift)
 app.settings["frame_auto"] = True
@@ -144,7 +144,7 @@ check("the page is told for each frame", app.state()["tiles"][0]["window"]["stri
 app.nudge_frame(2, 2)
 check("a frame's own nudge adds to the strip's", d.frames[2][0] - start[2][0] == round(0.05 * (start[2][2] - start[2][0])))
 app.nudge_strip(-1000)
-check("the strip's presses are capped at 50%", d.strip_shift == -50, str(d.strip_shift))
+check("the strip's presses are capped at 100%", d.strip_shift == -100, str(d.strip_shift))
 app.nudge_strip(reset=True); app.nudge_frame(2, reset=True)
 check("reset strip puts every frame back", d.frames == start)
 
@@ -209,6 +209,52 @@ app.settings.update(auto_crop_trim=0, auto_crop_sides="ends")
 check("Sides = left and right only keeps the full height", app._auto_crop_options((0.05, 0.1, 0.95, 0.9)) == (0.05, 0.0, 0.95, 1.0))
 check("with only top/bottom found and Sides = ends there is nothing to crop", app._auto_crop_options((0.0, 0.1, 1.0, 0.9)) is None)
 check("nothing found stays nothing", app._auto_crop_options(None) is None)
+
+print("F the driver's frames overlap one another (slide strip starting with a half picture): laid out again")
+from coolscan_app.scanner.strip import rebuild_frames, find_pictures
+def slide_strip(first=0.7, n=5, pw=136, gapw=6, rows=96, dark=(2,)):
+    """Slides with black between them, starting with a cut-off picture; `dark`: pictures nearly as dark
+    as the black (their gaps cannot be seen). Light past the strip's end, like the real thumbnail."""
+    def g():
+        return np.full((rows, gapw, 3), 300, np.float32) * (1 + rng.normal(0, 0.01, (rows, gapw, 1)))
+    f0 = int(pw * first)
+    parts, spans, x = [picture(rows, f0, True), g()], [(0, f0)], f0 + gapw
+    for k in range(1, n + 1):
+        p = picture(rows, pw, True)
+        if k in dark:
+            p = p * 0 + 320 + rng.normal(0, 4, p.shape).astype(np.float32)
+        parts.append(p); spans.append((x, x + pw)); x += pw
+        parts.append(g()); x += gapw
+    parts.append(np.full((rows, 3, 3), 65535, np.float32))
+    S = np.concatenate(parts, 1)
+    pitch = pw + gapw
+    frames = [(0, 50, pitch * 100, 900), (100, 50, (pitch + 1) * 100, 900)] + \
+             [(int((spans[k][0] + 0.3 * pw) * 100), 50, int((spans[k][0] + 0.3 * pw + pitch) * 100), 900) for k in (1, 2, 3)]
+    d = types.SimpleNamespace(thumbnail={k: S[..., j] for j, k in enumerate(("red", "green", "blue"))},
+                              column_addresses=[c * 100 for c in range(S.shape[1])], row_addresses=[], frames=frames)
+    return d, spans
+d, spans = slide_strip()
+new, note = rebuild_frames(d)
+check("six pictures get six frames (the driver gave five)", new is not None and len(new) == 6, note)
+ok = new is not None and all(f[0] / 100 <= s[0] + 1 and f[2] / 100 >= min(s[1], len(d.column_addresses) - 1) - 1
+                             for f, s in zip(new, spans))
+check("every frame holds its whole picture", ok, str([(round(f[0] / 100), round(f[2] / 100)) for f in (new or [])]) + " want " + str(spans))
+check("no frame reaches more than a gap and a bit into the next picture",
+      new is not None and all(a[2] - b[0] <= 0.1 * (b[2] - b[0]) for a, b in zip(new, new[1:])))
+check("the half picture at the start keeps a frame of its own", new is not None and new[0][2] / 100 <= spans[1][0] + 1, str(new and new[0]))
+check("the note says what happened", "laid out again" in note and "6 frames instead of 5" in note, note)
+d2, spans2 = strip(gap=300, slide=True)
+check("frames that do not overlap are left to the driver", rebuild_frames(d2)[0] is None)
+d3, _ = slide_strip()
+for k in d3.thumbnail:
+    d3.thumbnail[k][:] = d3.thumbnail[k][:, 40:41]
+check("no gaps to see: the driver's frames stay", rebuild_frames(d3)[0] is None)
+s = Strip(d)
+note = s.rebuild()
+check("Strip takes the new frames as its own (count and all), and keeps the driver's",
+      s.rebuilt and len(s.frames) == 6 and s.found == new and len(s.driver_found) == 5 and s.state(0, False)["rebuilt"], note)
+s.shift[1] = 10
+check("they can be nudged like any others", s.windows(False)[1][0] - new[1][0] == round(0.10 * (new[1][2] - new[1][0])))
 
 print()
 print(f"{len(bad)} FAILED" if bad else "all passed")

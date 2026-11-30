@@ -36,7 +36,7 @@ import numpy as np
 from .imaging import filmfix
 from .imaging.autocrop import find_picture
 from .imaging.colour import COLOUR_SPACES, film_profile_from, frame_colour, shrink, to_srgb8
-from .imaging.files import encode_png, read_tiff16, read_tiff_info, write_tiff
+from .imaging.files import EARLIER_FOLDER, FINISHED_FOLDERS, encode_png, finished_dirs, read_tiff16, read_tiff_info, write_tiff
 from .imaging.tiffmeta import NotOurs, camera_parts, read_aperture, read_scanner, read_shutter, update_tiff
 from .rolls import COLOUR_FILE, DESCRIPTION_FILE
 
@@ -52,7 +52,7 @@ SAMPLES_MOST = 60         # spots of clear film kept for a roll's film base
 CLEAR_FILE = "ClearFilm.json"   # answers to "clear film?" suggestions, kept with the roll
 CLEAR_MOST = 200
 SPOT_NEAR = 0.08   # as a part of the frame: closer than this is the same spot
-SKIP_FOLDERS = {"RAW", "Positive", DEVELOPED_FOLDER, CROPPED_FOLDER, JPEG_FOLDER, "Cropped", "Tests", "Earlier rolls"}
+SKIP_FOLDERS = {"RAW", *FINISHED_FOLDERS, DEVELOPED_FOLDER, EARLIER_FOLDER, CROPPED_FOLDER, JPEG_FOLDER, "Cropped", "Tests", "Earlier rolls"}
 _SIDE_FILE = re.compile(r"_(IR|negative)\.tiff?$", re.I)
 _TIF = (".tif", ".tiff")
 
@@ -248,7 +248,14 @@ def tidy_edit(e):
             y0, y1 = sorted((y0, y1))
             crop = None if x1 - x0 < 0.05 or y1 - y0 < 0.05 or (x0, y0, x1, y1) == (0, 0, 1, 1) else \
                 [round(v, 4) for v in (x0, y0, x1, y1)]
-    return {"turns": k, "crop": crop} if (k or crop) else None
+    if not (k or crop):
+        return None
+    out = {"turns": k, "crop": crop}
+    if crop and e.get("shape"):   # a crop kept to a shape (imaging/cropshape.py): not one that marks the picture's edges
+        from .imaging.cropshape import tidy_shape
+        if tidy_shape(e["shape"]) != "free":
+            out["shape"] = tidy_shape(e["shape"])
+    return out
 
 
 def apply_edit(planes, e, crop=True):
@@ -309,18 +316,25 @@ class LibraryMixin:
 
     @staticmethod
     def _lib_pictures_dir(folder):
-        """Where a folder's finished pictures are: Positive/ in Archive mode, else the folder itself."""
-        pos = folder / "Positive"
-        return pos if pos.is_dir() and _tifs(pos) else folder
+        """Where a folder's finished pictures are: Finished/ in Archive mode (Positive/ in older rolls),
+        else the folder itself."""
+        for pos in finished_dirs(folder):
+            if _tifs(pos):
+                return pos
+        return folder
 
     @staticmethod
     def _lib_pictures(folder):
-        """A folder's finished pictures as (file, name), in name order: those in Positive/ (Archive mode)
-        and those in the folder itself. A roll scanned partly with Archive mode and partly without has
-        both; a picture that is in both places is listed once, from Positive/."""
-        pos = folder / "Positive"
-        out = {n: "Positive/" + n for n in _tifs(pos)} if pos.is_dir() else {}
-        stems = {n.rsplit(".", 1)[0] for n in out}
+        """A folder's finished pictures as (file, name), in name order: those in Finished/ (Archive mode;
+        Positive/ in older rolls) and those in the folder itself. A roll scanned partly with Archive mode
+        and partly without has both; a picture that is in more than one place is listed once, from the
+        first of Finished/, Positive/, the folder."""
+        out, stems = {}, set()
+        for pos in finished_dirs(folder):
+            for n in _tifs(pos):
+                if n.rsplit(".", 1)[0] not in stems:
+                    out[n] = pos.name + "/" + n
+            stems = {n.rsplit(".", 1)[0] for n in out}
         for n in _tifs(folder):
             if n.rsplit(".", 1)[0] not in stems:
                 out[n] = n
@@ -413,7 +427,7 @@ class LibraryMixin:
             subs = []
         key = None if key is None else str(key).strip("/")
         for name, folder in [("", base)] + [(n, base / n) for n in subs]:
-            counts = [look(f, name == key) for f in (folder, folder / "Positive", folder / "RAW")]
+            counts = [look(f, name == key) for f in (folder, *(folder / n for n in FINISHED_FOLDERS), folder / "RAW")]
             parts.append(name + "=" + "/".join(map(str, counts)))
         mark = hashlib.sha1("\n".join(parts).encode("utf-8", "replace")).hexdigest()[:16]
         return {"ok": True, "mark": mark}
@@ -489,11 +503,12 @@ class LibraryMixin:
         def add(rel, name):
             stem = re.sub(r" \(\d+\)$", "", name.rsplit(".", 1)[0])
             out.setdefault(stem, []).append(rel)
-        dev = folder / DEVELOPED_FOLDER
-        if dev.is_dir():
-            for run in sorted(d.name for d in dev.iterdir() if d.is_dir()):
-                for name in _tifs(dev / run):
-                    add(f"{DEVELOPED_FOLDER}/{run}/{name}", name)
+        for kind in (DEVELOPED_FOLDER, EARLIER_FOLDER):   # re-developed, and those a re-developed one replaced
+            dev = folder / kind
+            if dev.is_dir():
+                for run in sorted(d.name for d in dev.iterdir() if d.is_dir()):
+                    for name in _tifs(dev / run):
+                        add(f"{kind}/{run}/{name}", name)
         cropped = folder / CROPPED_FOLDER
         for name in _tifs(cropped) if cropped.is_dir() else []:
             add(f"{CROPPED_FOLDER}/{name}", name)
@@ -670,8 +685,24 @@ class LibraryMixin:
         res = self.library_edit(key, [rel], {"edit": e})
         return {**res, "edit": e}
 
-    def library_crop(self, key, rel, rect):
-        """Keep a crop for a picture (rect on the picture as turned; None takes it off). The file stays as it is."""
+    def _lib_picture_rect(self, path, e):
+        """Where auto crop finds the picture inside a file as turned (a free crop) or None, whether that
+        was learned, and the turned picture's width / height in pixels."""
+        planes, _ = read_small(path, 1200)
+        planes = apply_edit(planes, e, crop=False)
+        planes = [p * 65535.0 for p in planes]
+        rows, cols = planes[0].shape[:2]
+        rect = find_picture(planes)
+        learned = self.learned_crop(planes, rect, *self._lib_film_of(path)) if hasattr(self, "learned_crop") else None
+        if (learned or rect) is not None and hasattr(self, "_auto_crop_options"):
+            rect = self._auto_crop_options(learned or rect, trim=learned is None)
+        elif learned:
+            rect = learned
+        return rect, bool(rect is not None and learned), cols / rows
+
+    def library_crop(self, key, rel, rect, shape=None):
+        """Keep a crop for a picture (rect on the picture as turned; None takes it off). The file stays as it is.
+        shape: the crop shape chosen as it was made; a crop of that shape teaches the shape, not the picture's edges."""
         folder, _ = self._lib_file(key, rel)
         e = self._lib_edit_of(folder, rel) or {"turns": 0, "crop": None}
         if rect is not None:
@@ -681,8 +712,22 @@ class LibraryMixin:
                 return {"ok": False, "error": "That crop is not right."}
             if abs(x1 - x0) < 0.05 or abs(y1 - y0) < 0.05:
                 return {"ok": False, "error": "The crop is too small."}
-        res = self._lib_set_edit(key, rel, {"turns": e["turns"], "crop": rect})
-        if rect is not None and res.get("ok") and hasattr(self, "croplearn_library_crop"):
+        shaped = None
+        if rect is not None and hasattr(self, "crop_shape_of") and self.crop_shape_of(shape or "free") != "free":
+            from .imaging import cropshape
+            try:
+                path = self._lib_file(key, rel)[1]
+                base, _, aspect = self._lib_picture_rect(path, e)
+                if cropshape.matches(rect, shape, aspect):
+                    shaped = (self.crop_shape_of(shape), base, aspect)
+            except Exception:  # noqa: BLE001 - an extra: the crop is kept as a free one
+                shaped = None
+        res = self._lib_set_edit(key, rel, {"turns": e["turns"], "crop": rect, "shape": shaped[0] if shaped else None})
+        if shaped and res.get("ok") and res.get("edit"):
+            path = self._lib_file(key, rel)[1]
+            if hasattr(self, "shape_learn") and not self.croplearn.is_auto(path, res["edit"]["crop"]):   # auto crop's own box kept as it was teaches nothing
+                self.shape_learn(shaped[0], shaped[1], res["edit"]["crop"], shaped[2], 0, Path(path).name)
+        elif rect is not None and res.get("ok") and hasattr(self, "croplearn_library_crop"):
             self.croplearn_library_crop(self._lib_file(key, rel)[1], res.get("edit"))   # learned from (croplearning.py)
         if rect is not None and res.get("ok") and hasattr(self, "turnlearn_library_crop"):
             self.turnlearn_library_crop(self._lib_file(key, rel)[1], res.get("edit"))   # its turn too (turnlearning.py)
@@ -697,15 +742,18 @@ class LibraryMixin:
             return {"ok": False, "error": "Nothing to turn."}
         e = self._lib_edit_of(folder, rel) or {"turns": 0, "crop": None}
         crop = _turn_rect(e["crop"], k) if e["crop"] else None
-        res = self._lib_set_edit(key, rel, {"turns": (e["turns"] + k) % 4, "crop": crop})
+        res = self._lib_set_edit(key, rel, {"turns": (e["turns"] + k) % 4, "crop": crop, "shape": e.get("shape")})
         if by_hand and res.get("ok") and hasattr(self, "turnlearn_library_turn"):
             self.turnlearn_library_turn(self._lib_file(key, rel)[1], res.get("edit") or {"turns": 0})
         return res
 
-    def library_autocrop(self, key, files, save=False):
+    def library_autocrop(self, key, files, save=False, shape=None):
         """Auto crop: find the picture inside each file (film edges, holder, gap between frames left out),
-        on the picture as turned. save: keep it as the picture's crop; else only say where it is."""
+        on the picture as turned. save: keep it as the picture's crop; else only say where it is.
+        With a crop shape (the one given, else the default in Settings): the crop of that shape inside
+        the picture found, placed the way the person places that shape."""
         files = [str(f) for f in files or []][:PICTURES_MOST]
+        shape = self.crop_shape_of(shape) if hasattr(self, "crop_shape_of") else "free"
         out, found = [], 0
         for rel in files:
             folder, path = self._lib_file(key, rel)
@@ -714,29 +762,25 @@ class LibraryMixin:
                 continue
             e = self._lib_edit_of(folder, rel) or {"turns": 0, "crop": None}
             try:
-                planes, _ = read_small(path, 1200)
-                planes = apply_edit(planes, e, crop=False)
-                planes = [p * 65535.0 for p in planes]
-                rect = find_picture(planes)
-                learned = self.learned_crop(planes, rect, *self._lib_film_of(path)) if hasattr(self, "learned_crop") else None
-                if (learned or rect) is not None and hasattr(self, "_auto_crop_options"):
-                    rect = self._auto_crop_options(learned or rect, trim=learned is None)
-                elif learned:
-                    rect = learned
+                rect, learned, aspect = self._lib_picture_rect(path, e)
+                shape_learned = False
+                if shape != "free":
+                    rect, shape_learned = self.shaped_crop(rect, shape, aspect, 0)
             except Exception as ex:  # noqa: BLE001 - an extra: say so, never break the page
                 out.append({"file": rel, "found": False, "why": str(ex)})
                 continue
             rect = [round(float(v), 4) for v in rect] if rect is not None else None
-            out.append({"file": rel, "found": rect is not None, "rect": rect, "learned": bool(rect is not None and learned)})
+            out.append({"file": rel, "found": rect is not None, "rect": rect, "learned": bool(rect is not None and learned),
+                        "shape": shape, "shape_learned": shape_learned})
             if rect is not None and hasattr(self, "croplearn_note_auto"):
-                self.croplearn_note_auto(path, rect)   # an auto crop kept as it is teaches nothing: not learned from
+                self.croplearn_note_auto(path, rect, step=shape == "free")   # an auto crop kept as it is teaches nothing: not learned from
             if rect is not None:
                 found += 1
                 if save:
-                    self.library_edit(key, [rel], {"edit": {"turns": e["turns"], "crop": rect}})
+                    self.library_edit(key, [rel], {"edit": {"turns": e["turns"], "crop": rect, "shape": shape if shape != "free" else None}})
         if save:
             self.say(f"library: auto crop set a crop on {found} of {len(files)} picture(s)")
-        return {"ok": True, "found": found, "pictures": out, **({"rect": out[0].get("rect"), "found_one": out[0]["found"], "learned": out[0].get("learned", False)} if len(out) == 1 else {})}
+        return {"ok": True, "found": found, "pictures": out, **({"rect": out[0].get("rect"), "found_one": out[0]["found"], "learned": out[0].get("learned", False), "shape_learned": out[0].get("shape_learned", False)} if len(out) == 1 else {})}
 
     def _lib_edited_planes(self, folder, path, rel):
         """The full picture with its crop and turn (and the roll's film colour), and the file's tags;
@@ -772,7 +816,7 @@ class LibraryMixin:
 
     def library_export_to(self, key, files, dest):
         """Copies of pictures in a folder of the user's choosing, with their crop and turn put in. The roll
-        folders are kept (Roll 005/...); a picture in a roll's Positive folder goes straight into the roll's
+        folders are kept (Roll 005/...); a picture in a roll's Finished (or older Positive) folder goes straight into the roll's
         folder there. Exported into the scans folder itself, names get _modified. Nothing is overwritten."""
         dest = Path(os.path.expanduser(str(dest or "").strip()))
         if not str(dest).strip() or not dest.is_absolute():
@@ -786,7 +830,7 @@ class LibraryMixin:
         for rel in files:
             folder, path = self._lib_file(key, rel)
             parts = rel.split("/")
-            if len(parts) > 1 and parts[0] == "Positive":
+            if len(parts) > 1 and parts[0] in FINISHED_FOLDERS:
                 parts = parts[1:]          # the finished pictures sit in the roll's own folder in the export
             out_dir = dest.joinpath(*([p for p in str(key or "").split("/") if p] + parts[:-1]))
             stem, suffix = Path(parts[-1]).stem, ".tif"
@@ -1178,9 +1222,9 @@ class LibraryMixin:
 
     # ------------------------------------------------------------------ the roll's film colour (FilmProfile.json in its folder)
     def _lib_raw_of(self, folder, path, rel):
-        """The RAW file of a finished picture (Positive/<name> or a picture in the folder itself), or None."""
+        """The RAW file of a finished picture (Finished/<name>, Positive/<name> in older rolls, or a picture in the folder itself), or None."""
         parts = rel.split("/")
-        if len(parts) > 2 or (len(parts) == 2 and parts[0] != "Positive"):
+        if len(parts) > 2 or (len(parts) == 2 and parts[0] not in FINISHED_FOLDERS):
             return None   # RAW files themselves, and other versions (Re-developed, Edited), are left as they are
         stem = path.name.rsplit(".", 1)[0]
         for cand in (folder / "RAW" / path.name, folder / "RAW" / f"{stem}.tif"):
@@ -1210,7 +1254,7 @@ class LibraryMixin:
             nums = None   # this picture on its own, whatever the roll says
         raw = self._lib_raw_of(folder, path, rel)
         if raw is None:
-            return None, ("RAW files and other versions are shown as they are." if "/" in rel and not rel.startswith("Positive/")
+            return None, ("RAW files and other versions are shown as they are." if "/" in rel and rel.split("/")[0] not in FINISHED_FOLDERS
                           else "It has no RAW file (only Archive mode keeps one), which the film colour is worked out from.")
         try:
             ps, rs = path.stat(), raw.stat()

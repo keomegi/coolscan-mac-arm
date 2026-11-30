@@ -18,6 +18,7 @@ def default_settings():
         "crop_scan": True,
         "auto_crop": False,  # crop each frame to its picture (film edges, holder, gap left out) as it is shown  # a cropped frame: the scanner reads only the crop (not in Archive mode)  # 0 = off; 2 or 4 = a second pass exposed that many times longer, merged in
         "auto_crop_trim": 0.0,   # Auto crop: cut this share of the frame further in on each side it cuts (0 to 0.03)
+        "crop_shape": "free",   # the crop shape a crop starts with: "free", "frame", "1.5" (3:2), "1.3333", "1.25", "1", "1.7778" (Settings, Crop)
         "auto_crop_sides": "all",   # "all", or "ends": only the two ends along the strip (left and right)
         "crop_learn_delete_after": False,  # delete the small greyscale copies once it has learned from them (Settings)
         "show_rotate180": False,  # the Film card's "Turn every frame 180°" switch is shown (Settings); auto rotate decides it per strip
@@ -28,11 +29,11 @@ def default_settings():
         "frame_auto": False,  # Settings: place frames from the gaps in the thumbnail (a frame put across a gap goes onto its own picture, edges onto the gaps)
         "show_frame_offset": False,  # Settings: the Strip offset control and the per-frame arrows are shown on the main screen
         "focus_mode": "frame", "focus_point": None, "focus_position": 0,
-        "exposure_mode": "auto", "white_balance": "film", "rotate180": False,
+        "exposure_mode": "auto", "white_balance": "unlock", "rotate180": False,
         "strip_turn_rolls": {},   # roll -> every frame turned 180° or not, as the person confirmed it (asked once a roll)
         "invert_preview": True, "negatives": "positive", "outdir": str(Path.home() / "Pictures" / "Coolscan"),
         "basename": "", "digits": 3, "start": 0, "photo_date": "",
-        "archive": True,          # Archive mode: RAW/ + Positive/ from one pass
+        "archive": True,          # Archive mode: RAW/ + Finished/ from one pass
         "archive_default": True,  # Archive mode is switched on each time the app starts (Additional settings)
         "colour_space": "ProPhoto RGB", "tone": "flat", "defaults_version": 6,
         "stop_on_errors": False, "scan_log": True, "eject_after": False, "auto_thumbnail": True,
@@ -58,6 +59,13 @@ def default_settings():
 
 
 # what a saved set of settings holds: how to scan and save, not where (folder, roll) or who to tell
+def film_white_balance(film):
+    """The white balance nkscan uses for a film type unless told otherwise (its README): each channel
+    metered on its own for colour negative (takes the orange mask off), the channels as one for slide,
+    Kodachrome and black and white. "unlock" or "lock", the values of the White balance setting."""
+    return "unlock" if film in ("negative", "chromo") else "lock"
+
+
 PRESET_KEYS = ("film", "format", "preview_dpi", "dpi", "samples", "superfine", "multi_exposure", "clean", "dust_method", "grain", "restore",
                "focus_mode", "exposure_mode", "white_balance", "invert_preview", "negatives", "archive", "crop_scan", "auto_crop",
                "auto_crop_trim", "auto_crop_sides", "frame_auto",
@@ -93,6 +101,8 @@ class SettingsMixin:
         for k in PRESET_KEYS:
             if k in values and type(values[k]) is type(self.settings[k]):
                 self.settings[k] = values[k]
+        if self.settings["white_balance"] not in ("lock", "unlock"):   # saved as "Film default"
+            self.settings["white_balance"] = film_white_balance(self.settings["film"])
         if self.settings["film_profile"] not in self.settings["film_profiles"]:
             self.settings["film_profile"] = ""  # saved with a film profile that has been deleted since
         if hasattr(self, "_sync_roll_colour"):
@@ -138,6 +148,9 @@ class SettingsMixin:
         for k, v in saved.items():
             if k in self.settings and type(v) is type(self.settings[k]):
                 self.settings[k] = v
+        if self.settings["white_balance"] not in ("lock", "unlock"):
+            # "Film default" is no longer a choice of its own: it is whichever of the two the film uses
+            self.settings["white_balance"] = film_white_balance(self.settings["film"])
         if self.settings["appearance"] not in ("system", "light", "dark"):
             self.settings["appearance"] = "system"
         if self.settings["app_icon"] not in ("strip", "classic"):

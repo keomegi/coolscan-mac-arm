@@ -203,6 +203,31 @@ roll's colour is used again, and the Library shows the frames already scanned wi
 in this roll, own colour**. A frame scanned with "Scan only the cropped part" is not measured, so
 it is not compared. Until 2026-11-27 a strip was compared with the middle of the roll, which called the same film another one when frames had no clear film in them (the thinnest film is then a dark shadow, with the picture's colour): Roll 016, strip from frame 019.
 
+## A crop kept to a shape
+
+The **Shape** box next to Crop (scanning screen and Scanned pictures, the same shapes on both) has
+Free, Same as the frame, 3:2, 4:3, 5:4, Square and 16:9.
+
+- **Picking a shape** makes the crop in that shape at once: Auto crop finds the picture inside the
+  frame as it always does, and the crop is the largest box of the shape that fits inside it, in the
+  middle, the way round the picture is (wide on a wide picture). Dragging keeps the shape.
+- **Each shape learns on its own.** When you move or resize the box of a shape and keep it, three
+  things are remembered for that shape: how large you made it next to the largest that fits, where
+  its middle sits in the picture, and whether you turned it the other way (tall on a wide picture).
+  From your second crop of a shape on, the next crop of that shape starts there. The newest 12 crops
+  of a shape decide, so a change of mind shows soon. Wide and tall pictures are kept apart when
+  there are enough crops of each. A box kept exactly as Auto crop made it teaches nothing.
+- **What it does not do.** A crop of a shape cuts into the picture on purpose, so it is never used to
+  learn where the picture's edges are (the learning below); a free crop still is. A picture's crop
+  remembers its shape in `Library.json` (`"shape"` beside `"crop"`).
+- **Default crop shape** (Settings, Crop) is the shape the Shape box starts with. "Crop each frame
+  automatically" and Auto crop on ticked pictures use it. Under it, Settings says what is known of
+  each shape.
+- Only numbers are kept (`shapes.json` in `~/.coolscan-crops`), no pictures. "Auto crop learns from
+  my crops" switched off stops remembering; **Reset to default** forgets the shapes too.
+- Check: `checks/scripts/cropshape_test.py`, `checks/page/page_crop_shape.js`. Tested with the
+  pretend scanner and made-up pictures only.
+
 ## Auto crop that learns from your crops
 
 Auto crop starts with a built-in rule (straight edges, dark or clear bands at the sides). It also

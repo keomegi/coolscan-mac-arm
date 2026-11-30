@@ -16,7 +16,7 @@ import numpy as np
 MOST_MOVE = 0.15        # an edge is never moved further than this share of the frame's length
 SEARCH = 0.25           # look for a gap this share of a frame's length either side of the driver's edge
 NUDGE = 0.01            # one press of a nudge arrow moves a frame by this share of its length
-NUDGE_MOST = 0.5        # and all the presses together by no more than this (half a picture)
+NUDGE_MOST = 1.0        # and all the presses together by no more than this (a whole picture)
 
 
 class Strip:
@@ -33,9 +33,24 @@ class Strip:
         self.shift = {}               # frame -> nudge presses (+ = later along the strip)
         self.strip_shift = 0          # nudge presses for every frame on the strip together
         self.frames = list(self.found)
+        self.driver_found = list(self.found)   # as the driver gave them, whatever happens to `found`
+        self.rebuilt = False          # the driver's frames overlapped: laid out again from the gaps
+        self.rebuild_note = ""
 
     def __getattr__(self, name):      # thumbnail, column_addresses, base_density, ... as the driver gave them
         return getattr(self._raw, name)
+
+    def rebuild(self):
+        """When the driver's frames overlap one another, take the frames laid out from the gaps
+        as this strip's own (their number can differ from the driver's). Returns the note, or ""."""
+        new, note = rebuild_frames(self, self.driver_found)
+        if new:
+            self.found, self.frames = list(new), list(new)
+            self.rebuilt, self.rebuild_note = True, note
+            self.realigned = self.fitted = None
+            self.realign_tried = False
+            self.shift = {}
+        return note if new else ""
 
     def placed(self, realign=True):
         """The driver's windows, with the ones it put across a gap moved onto their own picture."""
@@ -64,7 +79,7 @@ class Strip:
         base = self.placed(realign)
         fitted = bool(fit and self.fitted and self.fitted[i] != base[i])
         realigned = bool(realign and self.realigned and self.realigned[i] != self.found[i])
-        return {"shift": n, "fitted": fitted, "realigned": realigned,
+        return {"shift": n, "fitted": fitted, "realigned": realigned, "rebuilt": self.rebuilt,
                 "moved": round(n * NUDGE * 100),
                 "strip_shift": self.strip_shift, "strip_moved": round(self.strip_shift * NUDGE * 100)}
 
@@ -373,3 +388,209 @@ def realign_frames(d, frames=None):
     words = ", ".join(str(i + 1) for i in moved)
     return new, (f"frame{'s' if len(moved) > 1 else ''} {words} ran across a gap between pictures: "
                  f"moved onto {'their' if len(moved) > 1 else 'its'} own picture")
+
+
+# -- frames laid out again: the driver's frames overlap one another -------------------------------------
+# Seen on slide film (ORWOCHROM, a strip starting with a cut-off picture): the driver gave two frames on
+# the same half picture, the next ones a third of a frame off, and none for the last picture.
+
+GRID_SLACK = 0.05       # a gap may sit this share of a frame's length off the strip's even spacing
+OVERLAP_WRONG = 0.10    # driver frames sharing more than this share of a frame's length are plainly wrong
+DIP = 0.5               # a dark gap is at least this much (log2) darker than the picture on both sides
+PART_KEPT = 1 / 3       # a picture cut by the strip's end gets a frame when this share of it is there
+
+
+def _dark_dips(m, length):
+    """Narrow dark bands across the film, as (first, last) columns: the black between two slides, darker
+    than the picture on both sides by a clear step. Found by the steps, not by a level: the black is
+    not equally dark along a strip (light from a bright picture spreads into it)."""
+    n, most = len(m), max(4, int(0.1 * length))
+    out, a = [], 1
+    while a < n - 1:
+        if m[a - 1] - m[a] < DIP:
+            a += 1
+            continue
+        hit = None
+        for b in range(a + 1, min(n - 1, a + most)):
+            if m[b + 1] - m[b] >= DIP:
+                hit = b
+                break
+        if hit is not None:
+            inside = m[a:hit + 1]
+            before = float(np.median(m[max(0, a - 3):a]))
+            after = float(np.median(m[hit + 1:hit + 4]))
+            if float(inside.max()) <= min(before, after) - DIP:
+                out.append((a, hit))
+                a = hit + 1
+                continue
+        a += 1
+    return out
+
+
+def _blank(m, even):
+    """Columns with no film in them: the light past the strip's end (as bright as it gets and the same
+    all the way across), and columns the scanner sent nothing for."""
+    top = float(m.max())
+    return ((m >= top - 0.4) & (even <= 0.3) & (top >= 11.0)) | (m <= 4.2)
+
+
+def _grid(runs, length, m=None, blank=None):
+    """The gaps that lie on one even spacing near `length` columns: (pitch, {number: (first, last)}) with
+    at least two gaps on it, or None. Like _lattice, with more slack (old cameras space their pictures
+    unevenly) and happy with two gaps (the driver's frame length says what the spacing must be near).
+    A wide band counts for more than a thin one (a post or a tree trunk in a picture is a thin dark
+    band too), and a place on the spacing where no band was seen still counts a little when the
+    brightness steps clearly there (the black beside a dark picture)."""
+    if len(runs) < 2:
+        return None
+    mids = np.array([(a + b) / 2 for a, b in runs])
+    weight = np.array([min(b - a + 1, 6) / 6 for a, b in runs])
+    tol = max(2.0, GRID_SLACK * length)
+    n = len(m) if m is not None else 0
+    step = np.abs(np.diff(m)) >= 0.7 if n else None
+    if n and blank is not None:
+        step &= ~(blank[1:] | blank[:-1])
+    reach = int(tol / 2)
+    near_step = None
+    if n:                                       # per column: a clear step within half the slack
+        near_step = np.convolve(step.astype(float), np.ones(2 * reach + 1), "same") > 0
+    best = None
+    for pitch in np.arange(0.93 * length, 1.05 * length + 0.01, 0.25):
+        for anchor in mids:
+            k = np.round((mids - anchor) / pitch)
+            off = np.abs(mids - (anchor + k * pitch))
+            ks = {}
+            for i in np.nonzero(off <= tol)[0]:
+                if int(k[i]) not in ks or off[i] < off[ks[int(k[i])]]:
+                    ks[int(k[i])] = i
+            if len(ks) < 2:
+                continue
+            score = float(sum(weight[i] for i in ks.values()))
+            if n:
+                j = int(np.ceil((reach + 1 - anchor) / pitch))
+                while anchor + j * pitch < n - reach - 2:
+                    if j not in ks and near_step[int(anchor + j * pitch)]:
+                        score += 0.4
+                    j += 1
+            score = (round(score, 3), -float(sum(off[i] for i in ks.values())))
+            if best is None or score > best[0]:
+                best = (score, float(pitch), float(anchor), ks)
+    if best is None:
+        return None
+    _, pitch, anchor, ks = best
+    return pitch, anchor, {n: runs[i] for n, i in ks.items()}
+
+
+def find_pictures(d, length=None):
+    """The pictures along the strip as the thumbnail shows them: a list of (first, last + 1, whole)
+    columns, in order, or None when the gaps cannot be told. `whole` is False for a picture cut by
+    the strip's end. The gaps are the dark bands between slides and the clear ones between negatives;
+    the ones not seen (a dark picture beside the black) are put where the spacing says, then onto the
+    nearest clear step in brightness."""
+    cols = list(getattr(d, "column_addresses", None) or [])
+    thumb = getattr(d, "thumbnail", None)
+    if thumb is None or len(cols) < 8:
+        return None
+    m, even = _levels(thumb)
+    ncols = len(m)
+    if ncols != len(cols):
+        return None
+    if length is None:
+        frames = [tuple(int(v) for v in f) for f in d.frames]
+        if not frames:
+            return None
+        length = float(np.median([bisect.bisect_left(cols, f[2]) - bisect.bisect_left(cols, f[0]) for f in frames]))
+    if length < 8:
+        return None
+    blank = _blank(m, even)
+    runs = sorted(set(_dark_dips(m, length)) | set(_gap_runs(m, even, length)))
+    runs = [r for i, r in enumerate(runs) if i == 0 or r[0] > runs[i - 1][1]]     # the two ways found the same gap
+    runs = [r for r in runs if not blank[r[0]:r[1] + 1].any()]
+    g = _grid(runs, length, m, blank)
+    if g is None:
+        return None
+    pitch, anchor, seen = g
+    width = int(round(np.median([b - a + 1 for a, b in seen.values()])))
+    tol = max(2.0, GRID_SLACK * length)
+    n_lo = int(np.floor((0 - anchor) / pitch)) - 1
+    n_hi = int(np.ceil((ncols - anchor) / pitch)) + 1
+    gaps = {}
+    for n in range(n_lo, n_hi + 1):
+        if n in seen:
+            gaps[n] = seen[n]
+            continue
+        # carried on from the nearest seen gap, so uneven spacing does not add up along the strip
+        near = min(seen, key=lambda k: abs(k - n))
+        mid = (seen[near][0] + seen[near][1]) / 2 + (n - near) * pitch
+        a = int(round(mid - width / 2))
+        lo, hi = max(1, int(mid - tol)), min(ncols - 1, int(mid + tol) + 1)
+        if hi - lo >= 2:                        # onto the clearest step near there, when there is one
+            step = m[lo:hi] - m[lo - 1:hi - 1]
+            k = int(np.argmax(np.abs(step)))
+            if abs(step[k]) >= 0.7 and not blank[max(0, lo + k - 1):lo + k + 1].any():
+                a = lo + k - width if step[k] > 0 else lo + k
+        gaps[n] = (a, a + width - 1)
+    out = []
+    for n in range(n_lo, n_hi):
+        a, b = gaps[n][1] + 1, gaps[n + 1][0]
+        full = b - a
+        a, b = max(0, a), min(ncols, b)
+        if b - a < 2:
+            continue
+        film = np.nonzero(~blank[a:b])[0]
+        if film.size < PART_KEPT * full:
+            continue
+        a, b = a + int(film[0]), a + int(film[-1]) + 1
+        out.append((a, b, b - a >= 0.9 * full))
+    return out or None
+
+
+def rebuild_frames(d, frames=None):
+    """New frame windows, one per picture seen on the thumbnail, when the driver's frames are plainly
+    wrong: two of them share more than a tenth of a frame. Returns (frames, note), or (None, "") when
+    the driver's frames do not overlap or the pictures cannot be told from the thumbnail.
+
+    The number of frames can change (a picture the driver gave no frame gets one; two frames on one
+    picture become one). Each window keeps the driver's frame length and sits centred on its picture;
+    a picture cut by the strip's end keeps its frame against the gap it has."""
+    found = [tuple(int(v) for v in f) for f in (frames if frames is not None else d.frames)]
+    cols = list(getattr(d, "column_addresses", None) or [])
+    if len(found) < 2 or len(cols) < 8:
+        return None, ""
+    by_start = sorted(found)
+    length_a = float(np.median([f[2] - f[0] for f in found]))
+    if not any(a[2] - b[0] > OVERLAP_WRONG * length_a for a, b in zip(by_start, by_start[1:])):
+        return None, ""
+    pictures = find_pictures(d)
+    if not pictures or len(pictures) < 2:
+        return None, ""
+    ncols = len(cols)
+    step = (cols[-1] - cols[0]) / (ncols - 1)             # scanner addresses per thumbnail column
+    lo, hi = cols[0], cols[-1]
+    left = int(np.median([f[1] for f in found]))
+    right = int(np.median([f[3] for f in found]))
+    spare = max(0.0, length_a - float(np.median([(b - a) * step for a, b, _ in pictures]))) / 2
+
+    def address(c):                              # a column (it may fall between two) as a scanner address
+        return float(np.interp(c, np.arange(ncols), cols))
+
+    new = []
+    for k, (a, b, whole) in enumerate(pictures):
+        if whole:
+            mid = (address(a) + address(b)) / 2
+            top, bottom = mid - length_a / 2, mid + length_a / 2
+        elif k == 0:                             # cut by the strip's start: against the gap after it
+            bottom = address(b) + spare
+            top = bottom - length_a
+        else:                                    # cut by the strip's end: against the gap before it
+            top = address(a) - spare
+            bottom = top + length_a
+        top, bottom = max(lo, int(round(top))), min(hi, int(round(bottom)))
+        if bottom - top >= PART_KEPT * length_a:
+            new.append((top, left, bottom, right))
+    if len(new) < 2 or new == found:
+        return None, ""
+    was, now = len(found), len(new)
+    count = f"{now} frames instead of {was}" if now != was else f"{now} frames"
+    return new, (f"the scanner's frames overlapped one another, so the frames were laid out again from the "
+                 f"gaps between the pictures: {count}")

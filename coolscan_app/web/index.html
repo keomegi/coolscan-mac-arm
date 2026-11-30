@@ -9,7 +9,7 @@
 <button id="b-load" title="Take in a strip that is waiting at the slot">Load</button>
 <button id="b-eject" title="Eject the film">Eject</button>
 </div>
-<label class="archtoggle" id="archtoggle" title="Archive mode: each frame is saved twice from one pass, as RAW (the untouched scan with its infrared) and as Positive (the finished picture)"><input type="checkbox" id="s-archive" role="switch"><span class="sw" aria-hidden="true"></span><span class="txt"><b>Archive mode</b><small id="archsub">RAW + Positive</small></span></label><button class="infobtn" id="b-archinfo" aria-label="What Archive mode does" title="What Archive mode does">i</button>
+<label class="archtoggle" id="archtoggle" title="Archive mode: each frame is saved twice from one pass, as RAW (the untouched scan with its infrared) and as Finished (the finished picture)"><input type="checkbox" id="s-archive" role="switch"><span class="sw" aria-hidden="true"></span><span class="txt"><b>Archive mode</b><small id="archsub">RAW + Finished</small></span></label><button class="infobtn" id="b-archinfo" aria-label="What Archive mode does" title="What Archive mode does">i</button>
 <div class="tools" role="toolbar" aria-label="Scanner">
 <button id="b-thumb" title="One quick pass over the strip to find the frames (T)">Find frames</button>
 <button id="b-preview" title="A quick, sharper look than the thumbnail (P)">Preview</button>
@@ -36,15 +36,18 @@
 <div class="inline" id="presetnew" hidden><input type="text" id="presetname" maxlength="60" placeholder="Name, e.g. Portra archive" aria-label="Name for these settings"><button class="primary" id="b-presetsave">Save</button><button id="b-presetcancel">Cancel</button></div>
 <div class="inline" id="presetdel" hidden><span id="presetdelmsg"></span><button id="b-presetdelyes">Delete</button><button id="b-presetdelno">Cancel</button></div>
 <p class="hint" id="presetmsg" hidden></p>
-<p class="help">Keeps the settings for one kind of work under a name. A set holds how you scan and save (film, resolution, dust removal, grain, focus and exposure, colour space, file names), not the folder, the roll or notifications. Saving under a name that exists replaces it. "Not saved" means the settings in use match no saved set.</p>
+<p class="help"><b>Saved settings:</b> keep the settings for one kind of work under a name. Saving under a name that exists replaces it.</p>
+<p class="help"><b>What a set holds:</b> how you scan and save (film, resolution, dust removal, grain, focus and exposure, colour space, file names), not the folder, the roll or notifications.</p>
+<p class="help"><b>Not saved:</b> the settings in use match no saved set.</p>
 </div></details>
 
 <details class="card" id="g-film" open><summary>Film<span class="sum" id="sum-film"></span><button class="q" aria-label="Explain">?</button></summary><div class="body">
-<label class="row"><span>Film type</span><select id="s-film"><option value="negative">Colour negative</option><option value="positive">Slide</option><option value="kodachrome">Kodachrome</option><option value="mono">B&amp;W negative (silver)</option><option value="chromo">B&amp;W chromogenic (C-41: Ilford XP2, Kodak BW400CN)</option></select></label>
+<label class="row"><span>Film type</span><select id="s-film"><option value="negative">Colour negative</option><option value="positive">Slide / positive</option><option value="kodachrome">Kodachrome</option><option value="mono">B&amp;W negative (silver)</option><option value="chromo">B&amp;W chromogenic (C-41: Ilford XP2, Kodak BW400CN)</option></select></label>
 <label class="row" id="fmtrow"><span>Format</span><select id="s-format"><option value="">From holder</option></select></label>
 <label class="row"><span>Show negatives as positives</span><input type="checkbox" id="s-invert_preview"></label>
 <label class="row" id="row-rotate180" hidden><span>Turn every frame 180°</span><input type="checkbox" id="s-rotate180"></label>
-<p class="help">The colour of a negative is worked out from each frame on its own when it is scanned. Every frame's film is also measured and kept with the roll (FilmColour.json in its folder), by itself. Nothing is corrected from it while scanning: to correct a roll's colours from its film, open the roll in Scanned pictures and see "How to use film correction" there. It can be put on one picture or the whole roll and taken off again.</p>
+<p class="help"><b>Colour of negatives:</b> worked out from each frame on its own when it is scanned.</p>
+<p class="help"><b>Film correction:</b> every frame's film is also measured and kept with the roll (FilmColour.json in its folder), by itself. Nothing is corrected from it while scanning: to correct a roll's colours from its film, open the roll in Scanned pictures and see "How to use film correction" there. It can be put on one picture or the whole roll and taken off again.</p>
 </div></details>
 
 
@@ -53,7 +56,7 @@
 <label class="row" id="posrow"><span>Lens position</span><input type="number" id="s-focus_position"></label>
 <label class="row"><span>Focus point</span><span><span id="fpoint">centre</span> <button id="b-fpoint">Pick</button></span></label>
 <label class="row"><span>Exposure</span><select id="s-exposure_mode"><option value="auto">Auto exposure every frame</option><option value="same">Keep from Auto exposure</option></select></label>
-<label class="row"><span>White balance</span><select id="s-white_balance"><option value="film">Film default</option><option value="unlock">Per channel (removes cast)</option><option value="lock">Locked (keeps cast)</option></select></label>
+<label class="row"><span>White balance</span><select id="s-white_balance" title="The one marked (film default) is what the scanner driver uses for this film type; it is picked for you when you change the film type"><option value="unlock">Per channel (removes cast)</option><option value="lock">Locked (keeps cast)</option></select></label>
 <div class="sub">Do now, on the frame you are looking at</div>
 <div class="act"><button id="b-af" title="Focus the scanner on this frame now">Autofocus</button><span class="hint">Focuses this frame now. The settings above stay as they are.</span></div>
 <div class="act"><button id="b-ae" title="Measure the exposure on this frame now">Auto exposure</button><span class="hint">Measures this frame now. It is used for every frame only while Exposure is "Keep from Auto exposure".</span></div>
@@ -61,8 +64,14 @@
 <div class="act"><button id="b-unlock" title="Back to focusing and exposing each frame on its own">Reset</button><span class="hint">Puts Focus and Exposure above back to each frame on its own.</span></div>
 <p class="hint warn" id="overnote" hidden></p>
 <p class="hint" id="calinfo"></p>
-<p class="help">The settings are used for every preview and scan. The buttons under "Do now" act once, on the frame shown in the big picture; only Calibrate and Reset change the settings, and Reset lights up while Focus or Exposure is kept from one frame. <b>Pick</b>: click the big picture to choose where the scanner focuses.</p>
-<p class="help"><b>When it focuses</b> (never on the thumbnail pass). <i>Autofocus each frame</i> (default): on a frame's first preview or scan; later passes of that frame reuse it until a new strip, Eject, Reset or a new focus point. <i>Autofocus on every pass</i>: before each pass. <i>Same focus for all frames</i>: the last Autofocus or Calibrate. <i>Manual</i>: never. A cropped scan is focused on the whole frame. The Activity list notes each time it really focuses.</p>
+<p class="help"><b>Focus and exposure settings:</b> used for every preview and scan.</p>
+<p class="help"><b>Do now:</b> these buttons act once, on the frame shown in the big picture. Only Calibrate and Reset change the settings, and Reset lights up while Focus or Exposure is kept from one frame.</p>
+<p class="help"><b>Pick:</b> click the big picture to choose where the scanner focuses.</p>
+<p class="help"><b>When it focuses:</b> never on the thumbnail pass. A cropped scan is focused on the whole frame. The Activity list notes each time it really focuses.</p>
+<p class="help"><b>Autofocus each frame:</b> (default) on a frame's first preview or scan; later passes of that frame reuse it until a new strip, Eject, Reset or a new focus point.</p>
+<p class="help"><b>Autofocus on every pass:</b> before each pass.</p>
+<p class="help"><b>Same focus for all frames:</b> the last Autofocus or Calibrate.</p>
+<p class="help"><b>Manual:</b> never.</p>
 </div></details>
 
 <details class="card" id="g-roll" open><summary>Roll<span class="sum" id="sum-roll"></span><button class="q" aria-label="Explain">?</button></summary><div class="body">
@@ -73,7 +82,9 @@
 <div class="btnrow"><button id="b-rollnoyes" hidden>Move them and renumber</button><button id="b-rollnono">Cancel</button></div></div>
 <label for="rolldesc">Roll notes</label>
 <textarea id="rolldesc" placeholder="Anything about this film: camera, place, dates, people…"></textarea>
-<p class="help">One folder per roll; each strip adds to it, numbering on. Pick a roll in the list to carry on in it. The description is saved as Description.txt in the roll folder. Changing the roll number renames the folder and the R… part of its file names; nothing is deleted.</p>
+<p class="help"><b>Roll:</b> one folder per roll; each strip adds to it, numbering on. Pick a roll in the list to carry on in it.</p>
+<p class="help"><b>Description:</b> saved as Description.txt in the roll folder.</p>
+<p class="help"><b>Roll number:</b> changing it renames the folder and the R… part of its file names; nothing is deleted.</p>
 </div></details>
 
 <details class="card" id="g-scan"><summary>Scan quality<span class="sum" id="sum-scan"></span><button class="q" aria-label="Explain">?</button></summary><div class="body">
@@ -89,7 +100,13 @@
 <label class="row" id="dustrow"><span>Dust removal by</span><select id="s-dust_method"><option value="builtin">IR Clean</option><option value="pass">nkscan</option></select></label>
 <label class="row"><span>Grain reduction</span><select id="s-grain"><option value="0">Off</option><option value="1">1 (light)</option><option value="2">2</option><option value="3">3</option><option value="4">4 (strong)</option></select></label>
 <label class="row"><span>Restore faded colours</span><select id="s-restore"><option value="0">Off</option><option value="1">Low</option><option value="2">Medium</option><option value="3">High</option></select></label>
-<p class="help"><b>Dust removal</b> finds dust and scratches in the infrared picture. <i>IR Clean</i> is the app's own cleaner and changes only the dirty spots; <i>nkscan</i> is the cleaner of the scanner driver (nkscan), the older method, and changes more of the picture (and needs a second pass in Archive mode). <b>Multi-sample</b>: cleaner shadows, that many times slower. <b>Multi-Exposure</b>: a second, longer pass for the dense parts of the film; helps slides most and at least doubles the time. <b>Grain reduction</b> and <b>Restore faded colours</b> are the app's versions of Nikon's GEM and ROC, off unless you pick a level.</p>
+<p class="help"><b>Dust removal:</b> finds dust and scratches in the infrared picture and repairs them.</p>
+<p class="help"><b>IR Clean:</b> the app's own cleaner. It changes only the dirty spots.</p>
+<p class="help"><b>nkscan:</b> the cleaner of the scanner driver (nkscan), the older method. It changes more of the picture, and needs a second pass in Archive mode.</p>
+<p class="help"><b>Multi-sample:</b> cleaner shadows, that many times slower.</p>
+<p class="help"><b>Multi-Exposure:</b> a second, longer pass for the dense parts of the film. It helps slides most and at least doubles the time.</p>
+<p class="help"><b>Grain reduction:</b> the app's version of Nikon's GEM (Grain Equalization and Management), which smooths the film's grain while trying to keep the detail of the picture. Off unless you pick a level; a higher level smooths more and can soften fine detail.</p>
+<p class="help"><b>Restore faded colours:</b> the app's version of Nikon's ROC (Reconstruction of Color), which brings back the colours of film that has faded or shifted towards one colour with age. Off unless you pick a level; a higher level corrects more strongly.</p>
 </div></details>
 
 <details class="card" id="g-save"><summary>Save as<span class="sum" id="sum-save"></span><button class="q" aria-label="Explain">?</button></summary><div class="body">
@@ -102,7 +119,10 @@
 <p class="hint warn" id="foldermsg" hidden></p>
 <label class="row"><span>Make a folder for each roll</span><input type="checkbox" id="s-use_roll"></label>
 <p class="hint" id="savewhere"></p>
-<p class="help" id="archint"><b>Archive mode</b> (switch at the top) saves two folders from one pass: RAW (the untouched scan, infrared as a 4th channel) and Positive (the finished picture). It always scans the whole frame. It is on when the app starts; to change that, see Scanning in this window. <b>Scan only the cropped part</b>: a cropped frame scans faster because only the crop is read; unticked, the whole frame is scanned and cut when saved. All files are 16-bit TIFF. <b>Make a folder for each roll</b>: on, each roll gets its own "Roll 005 - film" folder inside the folder, and names end in the roll number (_R005); off, the pictures go straight into the folder, with no roll folder and no roll number in the name, and the Roll card is hidden.</p>
+<p class="help" id="archint"><b>Archive mode:</b> (switch at the top) saves two folders from one pass: RAW (the untouched scan, infrared as a 4th channel) and Finished (the finished picture; rolls from before 30 November 2026 keep theirs in Positive). It always scans the whole frame. It is on when the app starts; to change that, see Scanning in this window.</p>
+<p class="help"><b>Scan only the cropped part:</b> a cropped frame scans faster because only the crop is read; unticked, the whole frame is scanned and cut when saved.</p>
+<p class="help"><b>File type:</b> all files are 16-bit TIFF.</p>
+<p class="help"><b>Make a folder for each roll:</b> on, each roll gets its own "Roll 005 - film" folder inside the folder, and names end in the roll number (_R005); off, the pictures go straight into the folder, with no roll folder and no roll number in the name, and the Roll card is hidden.</p>
 </div></details>
 
 <details class="card" id="g-names"><summary>File names<span class="sum" id="sum-names"></span><button class="q" aria-label="Explain">?</button></summary><div class="body">
@@ -113,7 +133,10 @@
 <label class="row"><span>Next number</span><input type="number" id="s-start" min="1"></label>
 <label class="row"><span>Allow overwriting</span><input type="checkbox" id="s-overwrite"></label>
 <label class="row"><span>Photo taken</span><input type="text" id="s-photo_date" placeholder="e.g. 2005 or 2005-06-14"></label>
-<p class="help">A name is: prefix, scan date, picture number, roll number (only with a folder for each roll). The number counts on from the pictures already there; type one to start from it once. A name in use is skipped, never overwritten, unless you tick "Allow overwriting": then a typed number is used as it is, and Scan first shows which pictures would be replaced and waits for you to confirm. "Photo taken" sets the date photo apps sort by; with only a year, today's day and time in that year are used.</p>
+<p class="help"><b>File name:</b> prefix, scan date, picture number, roll number (only with a folder for each roll).</p>
+<p class="help"><b>Picture number:</b> counts on from the pictures already there; type one to start from it once. A name in use is skipped, never overwritten.</p>
+<p class="help"><b>Allow overwriting:</b> ticked, a typed number is used as it is, and Scan first shows which pictures would be replaced and waits for you to confirm.</p>
+<p class="help"><b>Photo taken:</b> sets the date photo apps sort by; with only a year, today's day and time in that year are used.</p>
 </div></details>
 
 </aside>
@@ -138,11 +161,11 @@
 <button id="b-crop" aria-pressed="false" title="Crop: the box starts where auto crop puts it; drag its sides and corners, then Done (C)">Crop</button><button id="b-cropclear" hidden title="Take the crop off">No crop</button><button class="primary" id="b-cropdone" hidden title="Keep this crop (Return)">Done</button>
 <button id="b-zoom" title="Enlarge (Space, or double-click the picture)">Enlarge</button></div>
 <div id="framepos" hidden><span class="lbl">Where this frame sits on the strip:</span>
-<button class="icon" id="b-nudgel" title="Move this frame's window a little to the left on the strip (1% of the frame)" aria-label="Move left">◀</button><button class="icon" id="b-nudger" title="Move this frame's window a little to the right on the strip (1% of the frame)" aria-label="Move right">▶</button>
+<button class="icon" id="b-nudgell" title="Move this frame's window a big step to the left on the strip (10% of the frame)" aria-label="Move left, big step">◀◀</button><button class="icon" id="b-nudgel" title="Move this frame's window a little to the left on the strip (1% of the frame)" aria-label="Move left">◀</button><button class="icon" id="b-nudger" title="Move this frame's window a little to the right on the strip (1% of the frame)" aria-label="Move right">▶</button><button class="icon" id="b-nudgerr" title="Move this frame's window a big step to the right on the strip (10% of the frame)" aria-label="Move right, big step">▶▶</button>
 <span class="hint" id="posinfo"></span><button class="small" id="b-nudge0" hidden title="Put the frame back where it was found">Reset</button>
 <span class="grow"></span>
-<span id="stripoff" hidden title="Moves every frame on the strip together, for when the pictures sit off to one side in their frames (Nikon Scan called this Strip Film Offset). Each press is 1% of a frame; hold Shift for 5%."><span class="lbl">Strip offset</span><button class="icon" id="b-stripl" aria-label="Move every frame left">◀</button><span id="stripoffval">0%</span><button class="icon" id="b-stripr" aria-label="Move every frame right">▶</button><button class="small" id="b-strip0" hidden title="Put every frame back where the scanner put it">Reset</button></span></div>
-<div id="croptools" hidden><label for="cropratio">Shape</label><select id="cropratio" title="Keep the crop to this shape while you drag (hold Shift to keep the shape it has now)">
+<span id="stripoff" hidden title="Moves every frame on the strip together, for when the pictures sit off to one side in their frames (Nikon Scan called this Strip Film Offset). ◀ ▶ move 1% of a frame, ◀◀ ▶▶ 10%."><span class="lbl">Strip offset</span><button class="icon" id="b-stripll" aria-label="Move every frame left, big step">◀◀</button><button class="icon" id="b-stripl" aria-label="Move every frame left">◀</button><span id="stripoffval">0%</span><button class="icon" id="b-stripr" aria-label="Move every frame right">▶</button><button class="icon" id="b-striprr" aria-label="Move every frame right, big step">▶▶</button><button class="small" id="b-strip0" hidden title="Put every frame back where the scanner put it">Reset</button></span></div>
+<div id="croptools" hidden><label for="cropratio">Shape</label><select id="cropratio" title="Pick a shape and the crop is made in that shape by itself, placed the way you place that shape; it also keeps the shape while you drag (hold Shift to keep the shape it has now)">
 <option value="free">Free</option><option value="frame">Same as the frame</option><option value="1.5">3:2</option><option value="1.3333">4:3</option><option value="1.25">5:4</option><option value="1">Square</option><option value="1.7778">16:9</option></select>
 <button class="icon" id="b-cropswap" title="Turn the crop between wide and tall" aria-label="Turn the crop between wide and tall">⇄</button>
 <span class="hint" id="cropsize"></span></div>
@@ -182,7 +205,7 @@
 <dialog id="archdlg" aria-labelledby="archdlgtitle"><h2 id="archdlgtitle">Archive mode</h2>
 <p><b>On:</b> each frame is saved twice from one pass of the scanner.</p>
 <ul class="plain"><li><b>RAW</b>: the scan exactly as it came from the scanner, with its infrared picture. Nothing is done to it, and it is always the whole frame.</li>
-<li><b>Positive</b>: the finished picture, with dust removal, colour and your crop.</li></ul>
+<li><b>Finished</b>: the finished picture, with dust removal, colour and your crop. Slides get this folder too: the RAW file is the scan as it came, the Finished one has dust removed and its colours converted. Older rolls call this folder Positive, and carry on using it.</li></ul>
 <p>Because the RAW file is kept, you can make the finished picture again later with other settings on the Re-develop page, without the film or the scanner.</p>
 <p><b>Off:</b> only the finished picture is saved. It takes about half the disk space, but a picture can then only be made again by scanning the film again.</p>
 <p class="hint">The app starts with Archive mode on. To change that: Settings, "Start in Archive mode".</p>
@@ -227,34 +250,39 @@
 <div class="sub">Thumbnail</div>
 <p class="what">One fast, low-resolution pass over the whole strip. It finds the frames and gives each its small picture. Nothing is saved.</p>
 <label class="row"><span>Thumbnail when film goes in</span><input type="checkbox" id="s-auto_thumbnail"></label>
-<p class="help">Ticked: the thumbnail pass runs by itself when a strip goes in. Unticked: press Find frames when you want it.</p>
+<p class="help"><b>Thumbnail when film goes in:</b> ticked, the thumbnail pass runs by itself when a strip goes in; unticked, press Find frames when you want it.</p>
 <div class="sub">Preview</div>
 <p class="what">A quick scan of one frame, sharper than the thumbnail, to judge focus, colour and crop before the real scan. Nothing is saved.</p>
 <label class="row"><span>Preview every frame when film goes in</span><input type="checkbox" id="s-auto_preview"></label>
 <label class="row"><span>Preview scan dpi</span><select id="s-preview_dpi"></select></label>
 <label class="row"><span>Autofocus each frame for its preview</span><input type="checkbox" id="s-preview_af"></label>
 <label class="row"><span>Meter the exposure of each preview</span><input type="checkbox" id="s-preview_ae"></label>
-<p class="help"><b>Preview every frame when film goes in</b> (off to begin with): after the thumbnail, each frame gets a preview scan by itself, which takes a while longer per frame; it needs "Thumbnail when film goes in" ticked. <b>Preview scan dpi</b>: the resolution of a preview. Once a frame is scanned, the big picture shows the scan itself.</p>
-<p class="help" id="pvhelp">Unticked makes a preview quicker: autofocus takes about 7 to 18 seconds a frame on your LS-40, metering a few more. Without autofocus the lens stays where it was, so the preview can look soft; the scan still focuses the frame as set on the left. Without metering the preview reuses the exposure of the last preview, so a much darker or lighter frame can look wrong. A frame previewed this way gets a red <b>AF off</b> or <b>AE off</b> mark, like in Nikon Scan. The scan itself is not changed by these.</p></div>
+<p class="help"><b>Preview every frame when film goes in:</b> (off to begin with) after the thumbnail, each frame gets a preview scan by itself, which takes a while longer per frame; it needs "Thumbnail when film goes in" ticked.</p>
+<p class="help"><b>Preview scan dpi:</b> the resolution of a preview. Once a frame is scanned, the big picture shows the scan itself.</p>
+<p class="help" id="pvhelp"><b>Autofocus each frame for its preview:</b> unticked makes a preview quicker: autofocus takes about 7 to 18 seconds a frame on your LS-40. Without it the lens stays where it was, so the preview can look soft; the scan still focuses the frame as set on the left.</p>
+<p class="help"><b>Meter the exposure of each preview:</b> unticked saves a few more seconds. The preview then reuses the exposure of the last preview, so a much darker or lighter frame can look wrong.</p>
+<p class="help"><b>AF off, AE off:</b> a frame previewed without autofocus or metering gets a red <b>AF off</b> or <b>AE off</b> mark, like in Nikon Scan. The scan itself is not changed by these.</p></div>
 </section>
 <section class="settab" data-tab="Scanning">
 <div class="sub">While a strip is scanned</div>
 <p class="what">What the app does while it works through the frames of a strip.</p>
 <label class="row"><span>Stop at the first frame that fails</span><input type="checkbox" id="s-stop_on_errors"></label>
 <label class="row"><span>Write a scan log</span><input type="checkbox" id="s-scan_log"></label>
-<p class="help">If a frame fails, the rest of the strip is still scanned unless you tick "Stop at the first frame that fails". The scan log is ScanLog.txt in the roll folder.</p>
+<p class="help"><b>Stop at the first frame that fails:</b> unticked, the rest of the strip is still scanned when a frame fails.</p>
+<p class="help"><b>Write a scan log:</b> the log is ScanLog.txt in the roll folder.</p>
 <div class="sub">When a strip is done</div>
 <p class="what">What happens after the last frame of a strip is saved.</p>
 <label class="row"><span>Eject the film</span><input type="checkbox" id="s-eject_after"></label>
-<p class="help">Ticked: the scanner pushes the film out when the strip is finished, ready for the next one. Unticked: the film stays in until you press Eject.</p>
+<p class="help"><b>Eject the film:</b> ticked, the scanner pushes the film out when the strip is finished, ready for the next one; unticked, the film stays in until you press Eject.</p>
 <div class="sub">Frame positions</div>
 <p class="what">Where each frame sits on the strip. For when pictures sit off to one side, or a frame shows the start of the next picture.</p>
 <label class="row"><span>Show the frame position arrows</span><input type="checkbox" id="s-show_frame_offset"></label>
 <p class="hint">For when pictures sit off to one side in their frames, or a frame shows the start of the next picture. Ticked: "Strip offset ◀ ▶" appears above the big picture and moves every frame on the strip together (Nikon Scan called this Strip Film Offset), and small arrows above the preview move one frame alone. The frame pictures redraw as you press; scans read the moved frames.</p>
 <label class="row"><span>Place frames automatically from the gaps</span><input type="checkbox" id="s-frame_auto"></label>
 <p class="hint">Ticked: after the thumbnail, the app looks for the gaps between the pictures and moves the frames onto them by itself, for example when the strip was cut through its first picture. Frames with no clear gap stay where the scanner put them. Unticked: frames stay where the scanner put them, as in Nikon Scan.</p>
+<p class="help"><b>Frames on top of one another:</b> when the scanner puts two frames on the same picture (seen on slide strips that start with a cut-off picture), the app lays all the frames out again from the gaps between the pictures, whatever is ticked here. The log says so, and the arrows still move them.</p>
 <div class="sub">Archive mode</div>
-<p class="what">Archive mode saves two files of each frame from one pass: the untouched scan (RAW) and the finished picture (Positive). It is switched at the top of the main window.</p>
+<p class="what">Archive mode saves two files of each frame from one pass: the untouched scan (RAW) and the finished picture (Finished). It is switched at the top of the main window.</p>
 <label class="row"><span>Start in Archive mode</span><input type="checkbox" id="s-archive_default"></label>
 <p class="hint">Ticked: the app always starts with Archive mode on. Unticked: it starts the way you left the switch at the top.</p>
 </section>
@@ -264,7 +292,13 @@
 <label class="row"><span>Crop each frame automatically</span><input type="checkbox" id="s-auto_crop"></label>
 <label class="row"><span>Auto crop cuts further in by</span><select id="s-auto_crop_trim"><option value="0">Nothing</option><option value="0.01">1%</option><option value="0.02">2%</option><option value="0.03">3%</option></select></label>
 <label class="row"><span>Auto crop cuts</span><select id="s-auto_crop_sides"><option value="all">All four sides</option><option value="ends">Left and right only</option></select></label>
-<p class="help"><b>Crop each frame automatically</b>: every frame is cropped as it is shown; unticked, a frame is cropped only when you press Crop. You can always move the box by hand. <b>Cuts further in by</b>: takes that much more off each side it cuts, for a clean edge. <b>Cuts</b>: all four sides, or only the two ends along the strip.</p>
+<label class="row"><span>Default crop shape</span><select id="s-crop_shape"><option value="free">Free</option><option value="frame">Same as the frame</option><option value="1.5">3:2</option><option value="1.3333">4:3</option><option value="1.25">5:4</option><option value="1">Square</option><option value="1.7778">16:9</option></select></label>
+<p class="hint" id="cropshapemsg"></p>
+<p class="help"><b>Default crop shape:</b> the shape a crop starts with, here and in Scanned pictures. With a shape other than Free, Auto crop makes its crop in that shape: the largest one that fits inside the picture it finds, in the middle. The Shape box next to Crop changes the shape for now; this is the one it starts with.</p>
+<p class="help"><b>Learning each shape:</b> where you move or resize the box of a shape, it is remembered for that shape alone, and the next crop of that shape starts where you put it (from your second crop of a shape on).</p>
+<p class="help"><b>Crop each frame automatically:</b> every frame is cropped as it is shown; unticked, a frame is cropped only when you press Crop. You can always move the box by hand.</p>
+<p class="help"><b>Auto crop cuts further in by:</b> takes that much more off each side it cuts, for a clean edge.</p>
+<p class="help"><b>Auto crop cuts:</b> all four sides, or only the two ends along the strip.</p>
 <div class="sub">Learning from your crops</div>
 <p class="what">Auto crop can learn to crop the way you do. It learns on this Mac only: your pictures, the small copies kept to learn from and what is learned from them stay on this Mac and are never sent anywhere.</p>
 <label class="row"><span>Auto crop learns from my crops</span><input type="checkbox" id="s-auto_crop_learn"></label>
@@ -326,19 +360,20 @@
 <div class="sub">Light or dark</div>
 <p class="what">How the app looks, on every page.</p>
 <label class="row"><span>Appearance</span><select id="s-appearance"><option value="system">Use system (as the Mac is set)</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
-<p class="help">Use system follows the Mac: System Settings › Appearance. Light and Dark keep the app that way whatever the Mac is set to. In the Mac app the window's title bar follows too (needs the app built since 2026-11-27: <code>bash mac/build_app.sh</code>).</p>
+<p class="help"><b>Use system:</b> follows the Mac: System Settings › Appearance.</p>
+<p class="help"><b>Light, Dark:</b> keep the app that way whatever the Mac is set to. In the Mac app the window's title bar follows too (needs the app built since 2026-11-27: <code>bash mac/build_app.sh</code>).</p>
 <div class="sub">App icon</div>
 <p class="what">The picture the Mac app has in the Dock, in Launchpad and in the Finder.</p>
 <label class="row"><span>App icon</span><select id="s-app_icon"><option value="strip">Film strip to photo</option><option value="classic">Light beam</option></select></label>
 <div class="iconpick" id="iconpick" aria-hidden="true"><figure data-icon="strip"><img src="/appicon/strip.png" alt="" width="96" height="96"><figcaption>Film strip to photo</figcaption></figure><figure data-icon="classic"><img src="/appicon/classic.png" alt="" width="96" height="96"><figcaption>Light beam</figcaption></figure></div>
 <p class="hint" id="iconmsg" role="status" aria-live="polite"></p>
-<p class="help">The Dock icon changes at once while the app is open. The app also keeps the choice on itself, so the Dock, Launchpad and the Finder show it when the app is closed (the Finder can take a moment). Opened in a browser instead of the Mac app, there is no icon to change: the choice is kept for the app.</p>
+<p class="help"><b>App icon:</b> the Dock icon changes at once while the app is open. The app also keeps the choice on itself, so the Dock, Launchpad and the Finder show it when the app is closed (the Finder can take a moment). Opened in a browser instead of the Mac app, there is no icon to change: the choice is kept for the app.</p>
 </section>
 <section class="settab" data-tab="Logs">
 <div class="sub">Logs and cache</div>
 <p class="what">The app's own record of what it did, for finding out what went wrong.</p>
 <label class="row"><span>Keep logs for (days)</span><input type="number" id="s-log_days" min="0" max="3650" step="1"></label>
-<p class="help">The app writes down everything it does, every error, and what the scanner reports, in the <code>logs</code> folder next to the app (one file a day, in JSON). Older files are deleted. 0 keeps them all.</p>
+<p class="help"><b>Logs:</b> the app writes down everything it does, every error, and what the scanner reports, in the <code>logs</code> folder next to the app (one file a day, in JSON). Older files are deleted; 0 keeps them all.</p>
 <p class="hint" id="loginfo"></p>
 <div class="btnrow"><button id="b-openlogs">Show logs folder</button><button id="b-clearcache" title="Forget the kept strip, the re-develop pictures and Python's compiled files. Logs, settings and pictures stay.">Clear cache</button></div>
 <p class="hint" id="cacheinfo"></p>

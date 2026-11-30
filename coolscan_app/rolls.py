@@ -8,6 +8,7 @@ from pathlib import Path
 
 from .imaging import filmfix
 from .imaging.colour import FILM_PROFILE_LEAST, film_profile_from
+from .imaging.files import FINISHED_FOLDER, FINISHED_FOLDERS, finished_dir
 
 DESCRIPTION_FILE = "Description.txt"   # the film description, kept in each roll's folder
 COLOUR_FILE = "FilmColour.json"         # what each scanned frame's film measured, kept in each roll's folder
@@ -34,9 +35,20 @@ class RollsMixin:
         prefix = self._clean_name(self.settings["basename"])
         return prefix + "_" if prefix and prefix[-1] not in "_- ." else prefix
 
+    def _finished_name(self):
+        """The name of the folder the next finished picture goes into in Archive mode: Finished, or
+        Positive in a roll from before the folder was renamed."""
+        st = self.settings
+        try:
+            if st["use_roll"] and not st["roll"]:
+                return FINISHED_FOLDER
+            return finished_dir(self._base() / st["roll"] if st["use_roll"] else self._base()).name
+        except (OSError, TypeError):
+            return FINISHED_FOLDER
+
     def _name_folders(self):
         roll = self.roll_dir()
-        return [roll, roll / "RAW", roll / "Positive"]
+        return [roll, roll / "RAW"] + [roll / name for name in FINISHED_FOLDERS]
 
     def _highest_number(self):
         """The highest frame number among the pictures already in this roll, whatever their prefix."""

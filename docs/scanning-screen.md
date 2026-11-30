@@ -18,7 +18,7 @@ goes wrong (a frame failed, dust removal failed, the scanner was lost) the line 
 the Activity button shows a red count of problems you have not seen yet; the count goes when
 you open the list. While something runs, the same line shows the progress ("Scanning frame 4
 (2 of 2) · saving as 20261128_005_R001.tif · 60%": the name the frame's files get, in RAW/ and
-Positive/ in Archive mode) and the times, Stop becomes available, and the frame being scanned gets a green
+Finished/ in Archive mode) and the times, Stop becomes available, and the frame being scanned gets a green
 edge and a "Scanning…" mark among the small pictures.
 
 On the right are the film and the picture:
@@ -73,8 +73,12 @@ On the right are the film and the picture:
   or corners, or drag its middle to move it (no need to press Crop first). Above the picture,
   **Shape** keeps the crop to 3:2, 4:3, 5:4, square, 16:9 or the frame's own shape while you
   drag (Free lets it be any shape; with Free, hold Shift while dragging to keep the shape the
-  crop has now). Choosing a shape fits the crop to it straight away, and ⇄ turns the crop
-  between wide and tall. Next to it is the crop's size in pixels at the scan resolution. It is
+  crop has now). Choosing a shape makes the crop in that shape straight away, placed the way
+  you place that shape (see "A crop kept to a shape" in [library.md](library.md)), and ⇄ turns
+  the crop between wide and tall. The Shape box starts at the default shape (Settings, Crop).
+  While a strip is being scanned, frames that are saved already (and frames still waiting) can
+  be cropped and turned here; for a saved frame the change is kept for its saved picture, as in
+  Scanned pictures, and the file stays as it is. Only the frame being read at that moment waits. Next to it is the crop's size in pixels at the scan resolution. It is
   an estimate, worked out from a 35 mm frame as the LS-40 scans it (about 4320 pixels across at
   2900 dpi), so the saved file can differ by a few pixels.
 - **Auto crop**: the button finds the picture inside the frame and crops to it, leaving out the
@@ -92,7 +96,7 @@ On the right are the film and the picture:
   After such a scan the big picture stays the whole frame (marked Scanned), so the crop box can
   still be moved for another scan. Unticked, the whole frame is scanned and the crop is cut out
   when the file is saved. In Archive mode `RAW/` always keeps the whole frame (so the whole
-  frame is scanned) and only `Positive/` is cropped. A frame scanned as a crop is not noted for
+  frame is scanned) and only `Finished/` is cropped. A frame scanned as a crop is not noted for
   making a film profile, which needs whole frames. The crop belongs to that frame of that strip,
   turns with the frame, and is forgotten with the next strip. "Clear crop" removes it. A crop
   made after a frame was scanned applies to the next scan of it, not to the file already saved.
@@ -233,7 +237,7 @@ buttons says what is set now.
 
 - **Negatives as**: Positive (default, like Nikon Scan), Negative (raw) or Both.
 - **Archive mode** (the switch at the top of the window, on by default): saves two folders in the target folder. `RAW/` holds the untouched scan with
-  the infrared as a 4th channel (RGBI, like SilverFast's archive files). `Positive/` holds the
+  the infrared as a 4th channel (RGBI, like SilverFast's archive files). `Finished/` (called `Positive/` until 30 November 2026; a roll that has a `Positive/` folder carries on in it) holds the
   finished picture, inverted if it is a negative, with dust removed if ticked. Both come from
   one pass, so a frame takes about half as long as it did with two passes. Every RAW file now
   also carries a note of how it was scanned (the film, the pass's exposures, the turn and crop),
@@ -248,7 +252,7 @@ buttons says what is set now.
   out leaves no stray underscore. The date is the day of the scan, not the "Photo taken" date.
   A batch that runs past midnight keeps the date it started with.
 - **Next number**: shows the number the next scan gets. It counts on by itself from the pictures
-  already in the roll folder (including `RAW/` and `Positive/`), whatever their prefix. Type
+  already in the roll folder (including `RAW/`, `Finished/` and `Positive/`), whatever their prefix. Type
   another number to carry on from there; it is used for the next batch, then the roll counts on
   by itself again. A name that is already taken is skipped. Nothing is ever overwritten.
 - **Colour of negatives**: each frame's colour is worked out from that frame alone when it is
@@ -352,3 +356,7 @@ you choose otherwise under "Negatives as".
 - A frame already scanned keeps the turn its files were saved with: auto rotate never turns its picture on screen again.
 - Settings ⚙ › **Learn from the whole Library**: once, when every Library picture is the right way up, keeps each finished picture with its turn, plus its RAW file (as the scanner reads it, and made as small as a thumbnail pass), then learns.
 - In Archive mode each RAW file keeps the frame's piece of the thumbnail pass inside it (a private TIFF tag, about 65 KB; other programs ignore it), as the scanner sent it and turned like the file. Auto rotate learns from it too (a frame with few pixels), on the scanning screen and with Learn from the whole Library. RAW files from before have none: for those the RAW is made that small.
+
+## Frames the scanner puts on top of one another
+
+On some strips (seen on ORWOCHROM slides starting with a cut-off picture) the scanner's own frame finding gives two frames on the same picture, others a third of a frame off, and none for the last picture. When two of the scanner's frames share more than a tenth of a frame, the app finds the gaps between the pictures in the thumbnail itself (the dark bands between slides, the clear ones between negatives; a gap it cannot see beside a dark picture is put where the spacing says) and lays the frames out again, one per picture. The number of frames can change. The log says so. Frames that do not overlap are left as the scanner gave them. The frame position arrows (Settings, Frame positions) move 1% of a frame with ◀ ▶ and 10% with ◀◀ ▶▶, up to a whole frame.

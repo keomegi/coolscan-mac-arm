@@ -32,7 +32,7 @@ app.scan([0])
 print("   passes:", calls["n"], "| files:", sorted(str(f.relative_to(out)) for f in out.rglob("*.tif")))
 roll = next(out.glob("Roll*"))
 print("   scratch brightness vs surroundings: RAW %.2f (dust is %s there), Positive %.2f" % (
-    dust_left(roll / "RAW/Scan_001_R001.tif"), "dark", dust_left(roll / "Positive/Scan_001_R001.tif")))
+    dust_left(roll / "RAW/Scan_001_R001.tif"), "dark", dust_left(roll / "Finished/Scan_001_R001.tif")))
 print("   " + "\n   ".join(l[9:] for l in app.log if "dust" in l))
 
 print("2 archive, driver second pass (old way)")

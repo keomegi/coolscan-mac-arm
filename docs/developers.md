@@ -36,6 +36,7 @@ coolscan_app/
     enhance.py        grain reduction, faded-colour restoration, lining passes up, two exposures together
     gpu.py            the heavy picture work on the graphics chip (MLX), when it is installed
     autocrop.py       finding the picture inside a frame (Auto crop)
+    cropshape.py      a crop kept to a shape, and what is remembered of each shape
     croplearn.py      the learning auto crop: learns from your crops (a small neural network, numpy)
     turnbase.py       which way up a picture goes, from a ready-made model
     turnlearn.py      ...and from your own turns

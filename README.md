@@ -60,7 +60,7 @@ After an update, quit and start again. Neither way needs a new build or setup.
 - **Dust and scratch removal** from the infrared pass, by the app's own cleaner (IR Clean) or
   nkscan's. Off for silver B&W film and Kodachrome.
 - **Negatives to positives**, per frame or with a film profile made from your own rolls.
-- **Archive mode** (on by default): an untouched `RAW/` scan plus the finished `Positive/` picture.
+- **Archive mode** (on by default): an untouched `RAW/` scan plus the finished `Finished/` picture (`Positive/` in rolls from before 30 November 2026).
 - **Crop and turn**, by hand or automatic, and scanning only the cropped part.
 - **Focus, exposure, grain reduction, faded-colour restoration, multi-sample, colour space.**
 - **Scanned pictures**: browse, star, tag, crop, turn and export without changing the files.
@@ -75,7 +75,7 @@ Scans go to `~/Pictures/Coolscan`, one folder per roll:
 ```
 Roll 002 - Kodak Portra ISO 400/
   RAW/20261122_005_R002.tif         untouched scan + infrared (Archive mode)
-  Positive/20261122_005_R002.tif    the finished picture
+  Finished/20261122_005_R002.tif    the finished picture
   Description.txt  ScanLog.txt  FilmColour.json  FilmProfile.json  Library.json
   Edited/          Library exports
   Re-developed/    one folder per Re-develop run

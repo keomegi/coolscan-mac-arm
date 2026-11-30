@@ -56,7 +56,7 @@ check("and the crop asked for when it was scanned (the RAW keeps the whole frame
       np.allclose(infos[2]["coolscan"].get("crop", [9] * 4), [0.1, 0.2, 0.8, 0.9], atol=0.005) and "crop" not in note, str(infos[2]["coolscan"]))
 check("the EXIF and the other tags are still read the same",
       infos[0]["channels"] == 4 and infos[0]["dpi"] == 290 and infos[0]["make"] == "Nikon")
-pos_before = {p.name: md5(p) for p in (roll / "Positive").glob("*.tif")}
+pos_before = {p.name: md5(p) for p in (roll / "Finished").glob("*.tif")}
 
 print("B the list of files")
 r = app.develop_folder(roll="Roll 001")
@@ -110,7 +110,7 @@ names = sorted(p.name for p in got.glob("*.tif"))
 check("one file per RAW file, same names, in a folder of its own", names == sorted(p.name for p in raws), str(names))
 same = []
 for p in raws:
-    a = cs.read_tiff16(roll / "Positive" / p.name)
+    a = cs.read_tiff16(roll / "Finished" / p.name)
     b = cs.read_tiff16(got / p.name)
     same.append(len(a) == len(b) and all(x.shape == y.shape and np.array_equal(x, y) for x, y in zip(a, b)))
 check("with the settings of the scan, the pictures come out exactly as the scan's Positive files", all(same), str(same))
@@ -119,7 +119,7 @@ check("the log says what was done", "Coolscan re-develop" in log and "Done: 3 of
 info = cs.read_tiff_info(got / raws[0].name)
 check("the file says it was re-developed, and keeps the RAW file's tags",
       info["description"].startswith("Re-developed") and info["make"] == "Nikon" and info["channels"] == 3, info.get("description"))
-check("the Positive folder is untouched", pos_before == {p.name: md5(p) for p in (roll / "Positive").glob("*.tif")})
+check("the Positive folder is untouched", pos_before == {p.name: md5(p) for p in (roll / "Finished").glob("*.tif")})
 
 print("E never overwrite")
 app.develop_run([raws[0].name])
@@ -142,7 +142,7 @@ f3 = newest(roll)
 files = sorted(p.name for p in f3.glob("*.tif"))
 check("the in-between steps are saved as well when asked", len(files) == 3 and any("dust-removed" in n for n in files) and any("no-dust" in n for n in files), str(files))
 main = cs.read_tiff16(f3 / raws[0].name)
-whole = cs.read_tiff16(roll / "Positive" / raws[0].name)
+whole = cs.read_tiff16(roll / "Finished" / raws[0].name)
 check("turned and cropped", main[0].shape[0] in (int(whole[0].shape[1] * 0.5), int(whole[0].shape[1] * 0.5) + 1)
       and abs(main[0].shape[1] - whole[0].shape[0] * 0.5) <= 1, f"{main[0].shape} from {whole[0].shape}")
 check("the film profile was used (no note that it was not)", "not used" not in (f3 / "Develop log.txt").read_text())
@@ -273,5 +273,53 @@ if len(sys.argv) > 1:
     t = time.time()
     app.develop_run([])
     print(f"        developed in {time.time() - t:.1f} s")
+
+print("K in the place of the finished picture (the one it replaces is kept)")
+app, out = fresh()
+app.scan([0, 1])
+roll = out / "Roll 001"
+names = sorted(p.name for p in (roll / "RAW").glob("*.tif"))
+before = {n: md5(roll / "Finished" / n) for n in names}
+app.library_edit("Roll 001", ["Finished/" + names[0]], {"stars": 4})
+marked = md5(roll / "Finished" / names[0])
+app.develop_folder(roll="Roll 001")
+check("off unless asked for", app.develop_state()["replace"] is False)
+app.develop_set({"replace": True, "how": {"tone": "nikon"}})
+app.develop_run([names[0]])
+run = newest(roll)
+keep = roll / "Earlier versions" / run.name
+check("the new picture has the finished picture's place and name", (roll / "Finished" / names[0]).is_file() and md5(roll / "Finished" / names[0]) not in (before[names[0]], marked))
+check("the one it replaced is kept, byte for byte, in Earlier versions/<the run>", (keep / names[0]).is_file() and md5(keep / names[0]) == marked, str(list(keep.glob("*")) if keep.is_dir() else "no folder"))
+check("the run's folder keeps the log, not a second copy", (run / "Develop log.txt").is_file() and not (run / names[0]).exists())
+check("a picture that was not developed is untouched", md5(roll / "Finished" / names[1]) == before[names[1]])
+check("the page is told how many were put in place", app.dev["results"].get("replaced") == 1, str(app.dev["results"]))
+got = app.library_roll("Roll 001")
+pic = next(p for p in got["pictures"] if p["name"] == names[0])
+check("Scanned pictures shows it under the same name, with its stars", pic["file"] == "Finished/" + names[0] and pic.get("stars") == 4, str({k: pic.get(k) for k in ("file", "stars")}))
+check("and lists the earlier one as a version", any(v.startswith("Earlier versions/") for v in pic["versions"]), str(pic["versions"]))
+check("the roll's numbering is not thrown by the Earlier versions folder", app.next_number() == 3, str(app.next_number()))
+app.develop_run([names[0]])
+check("replacing twice keeps both earlier ones", len(list((roll / "Earlier versions").rglob("*.tif"))) == 2)
+app.develop_set({"replace": False})
+app.develop_run([names[1]])
+check("switched off again: the finished picture is left alone", md5(roll / "Finished" / names[1]) == before[names[1]] and (newest(roll) / names[1]).is_file())
+
+print("L the roll's film correction (set in Scanned pictures) as a choice")
+from coolscan_app.imaging import filmfix
+app.develop_folder(roll="Roll 001")
+check("a roll with none: said so, and the choice colours each frame on its own", app.develop_state()["roll_film"] is None)
+app.develop_set({"current": names[1], "how": {"film_profile": "", "tone": "flat"}}); app.develop_look()
+plain = [p.copy() for p in app.dev_cache["pictures"]["final"][1]]
+app.develop_set({"how": {"film_profile": "@roll"}}); app.develop_look()
+check("...with a note", app.dev["how"]["film_profile"] == "@roll" and any("no film correction set" in n for n in app.dev["notes"]), str(app.dev["notes"]))
+check("...and the same picture as with it off", all(np.array_equal(a, b) for a, b in zip(plain, app.dev_cache["pictures"]["final"][1])))
+filmfix.write_roll(roll, {"mode": "profile", "name": "Test film", "lo": [0.2, 0.4, 0.6], "hi": [1.4, 1.6, 1.9]})
+app.develop_folder(roll="Roll 001")
+check("a roll with one: named for the page", "Test film" in (app.develop_state()["roll_film"] or ""), str(app.develop_state()["roll_film"]))
+app.develop_set({"current": names[1], "how": {"film_profile": "@roll"}}); app.develop_look()
+check("...and used: the picture changes, no note", not app.dev["notes"] and any(np.any(a != b) for a, b in zip(plain, app.dev_cache["pictures"]["final"][1])), str(app.dev["notes"]))
+check("...and the log's words name it", "roll's film correction" in app._dev_words("negative"), app._dev_words("negative"))
+app.develop_set({"how": {"film": "positive"}}); app.develop_look()
+check("a slide takes no film correction whatever is chosen", app._dev_how("positive")["profile"] is None)
 
 print("\nall passed" if not bad else f"\n{len(bad)} FAILED: " + "; ".join(bad))

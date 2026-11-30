@@ -658,6 +658,8 @@ class CropLearner:
                 e = tidy_edit((m or {}).get("edit")) if isinstance(m, dict) else None
                 if not e or not e.get("crop") or str(rel).startswith("RAW/"):
                     continue
+                if e.get("shape"):
+                    continue   # kept to a shape (3:2, square...): it cuts into the picture, so it says nothing of its edges
                 path = meta.parent / rel
                 try:
                     st = path.stat()

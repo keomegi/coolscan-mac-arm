@@ -8,7 +8,7 @@ and dust removal from the infrared. The driver's second-pass dust removal cannot
 the film again.
 
 The page (/develop) shows one file four ways, so they can be compared: as scanned, with the
-dust removed, with film correction only, and with both (what is saved).
+dust removed, developed without dust removal, and with both (what is saved).
 
 Nothing is ever overwritten. Each run saves into a new folder of its own:
     <roll folder>/Re-developed/<date time>/<same name as the RAW file>.tif
@@ -25,12 +25,15 @@ import numpy as np
 
 from .colour import COLOUR_SPACES, shrink, to_srgb8
 from ..scanner.driver import Cancelled, clock, explain
-from .files import encode_png, read_tiff16, read_tiff_info, write_tiff
+from .files import EARLIER_FOLDER, encode_png, finished_dir, finished_dirs, read_tiff16, read_tiff_info, write_tiff
 from ..rolls import COLOUR_FILE
+from . import filmfix
+
+ROLL_FILM = "@roll"   # in how["film_profile"]: the roll's film correction, as set in Scanned pictures
 
 DEVELOP_FOLDER = "Re-developed"
 VIEWS = ("raw", "clean", "film", "final")
-VIEW_WORDS = {"raw": "As scanned", "clean": "Dust removed", "film": "Film correction only",
+VIEW_WORDS = {"raw": "As scanned", "clean": "Dust removed", "film": "Developed, no dust removal",
               "final": "Finished picture"}
 FILMS = ("negative", "positive", "kodachrome", "mono", "chromo")
 PIECE = (360, 480)   # rows, columns of the piece shown at full size
@@ -83,6 +86,7 @@ class DevelopMixin:
             "notes": [],          # what the page should say about the file on show
             "results": None,      # what the last run saved
             "extras": False,      # also save the in-between steps
+            "replace": False,     # put each new picture in the place of the roll's finished one (that one is kept)
             "untag": True,        # take the Library's re-develop tag off each file developed
         }
         self.dev_cache = {}       # the file on show, read and worked on, so switching views is quick
@@ -93,7 +97,7 @@ class DevelopMixin:
         return {"folder": self._short_path(d["folder"]) if d["folder"] else None, "files": d["files"],
                 "current": d["current"], "frames": d["frames"], "how": d["how"], "view": d["view"],
                 "piece": d["piece"], "stale": d["stale"], "v": d["v"], "notes": d["notes"],
-                "results": d["results"], "extras": d["extras"], "untag": d.get("untag", True), "views": list(VIEWS), "view_words": VIEW_WORDS,
+                "results": d["results"], "extras": d["extras"], "replace": bool(d.get("replace")), "roll_film": self._dev_roll_film_words(), "untag": d.get("untag", True), "views": list(VIEWS), "view_words": VIEW_WORDS,
                 # the versions ready to show: only once they are of the file on show and up to date
                 "have": sorted(self.dev_cache.get("pictures", {}))
                 if self.dev_cache.get("name") == d["current"] and not d["stale"] else [],
@@ -198,7 +202,7 @@ class DevelopMixin:
                     how[k] = v
                 elif k == "tone" and v in ("flat", "nikon"):
                     how[k] = v
-                elif k == "film_profile" and (v == "" or v in self.settings["film_profiles"]):
+                elif k == "film_profile" and (v in ("", ROLL_FILM) or v in self.settings["film_profiles"]):
                     how[k] = v
                 elif k == "colour_space" and (v in COLOUR_SPACES or v == "scanner"):
                     how[k] = v
@@ -231,6 +235,8 @@ class DevelopMixin:
                 pass
         if "extras" in body:
             d["extras"] = bool(body["extras"])
+        if "replace" in body:
+            d["replace"] = bool(body["replace"])
         if "untag" in body:
             d["untag"] = bool(body["untag"])
         if again:
@@ -281,11 +287,35 @@ class DevelopMixin:
                                 who=name, method=self.dev["how"]["dust_method"])
         return [np.ascontiguousarray(np.rot90(p, k)) for p in out] if k else out
 
+    def _dev_roll_film_words(self):
+        """What the roll's film correction is (set in Scanned pictures), in words; None when it has none."""
+        d = self.dev
+        if not d.get("folder"):
+            return None
+        r = filmfix.read_roll(self._dev_roll_folder())
+        if not r or r["mode"] == "frame":
+            return None
+        if r["mode"] == "base":
+            return filmfix.BALANCES.get(r.get("balance") or "roll", filmfix.MODE_WORDS["base"])
+        return filmfix.MODE_WORDS[r["mode"]] + (f' "{r["name"]}"' if r["mode"] == "profile" and r.get("name") else "")
+
+    def _dev_roll_film(self):
+        """The roll's film numbers ({"lo", "hi", "curve"}), the same ones Scanned pictures shows the roll with; or None."""
+        if not self.dev.get("folder"):
+            return None
+        roll = self._dev_roll_folder()
+        try:
+            return self._lib_numbers(roll) if hasattr(self, "_lib_numbers") else filmfix.roll_numbers(roll)
+        except (OSError, ValueError, KeyError, TypeError):
+            return None
+
     def _dev_how(self, film):
         """develop settings -> what _positive takes."""
         how = self.dev["how"]
         profile = None
-        if film == "negative" and how["film_profile"]:
+        if film == "negative" and how["film_profile"] == ROLL_FILM:
+            profile = self._dev_roll_film()
+        elif film == "negative" and how["film_profile"]:
             p = self.settings["film_profiles"].get(how["film_profile"])
             profile = p if isinstance(p, dict) else None
         return {"film": film, "tone": how["tone"], "profile": profile, "colour_space": how["colour_space"],
@@ -346,6 +376,14 @@ class DevelopMixin:
     def _dev_profile_notes(self, film, exposures):
         how = self.dev["how"]
         if film != "negative" or not how["film_profile"]:
+            return []
+        if how["film_profile"] == ROLL_FILM:
+            if self._dev_roll_film() is None:
+                return ["This roll has no film correction set in Scanned pictures (or too few frames measured for it): "
+                        "each frame is coloured on its own."]
+            if not exposures:
+                return ["The roll's film correction is not used for this file: it needs the exposures of the scan, "
+                        "which this file does not have. The colour is worked out from this frame on its own."]
             return []
         if how["film_profile"] not in self.settings["film_profiles"]:
             return ["That film profile is not there any more: each frame is coloured on its own."]
@@ -416,7 +454,8 @@ class DevelopMixin:
         if film in ("negative", "mono", "chromo"):
             parts.append("Nikon Scan tone" if how["tone"] == "nikon" else "flat tone")
         if film == "negative":
-            parts.append(f'film profile "{how["film_profile"]}"' if how["film_profile"] else "colour of each frame on its own")
+            parts.append("the roll's film correction (" + (self._dev_roll_film_words() or "none set") + ")" if how["film_profile"] == ROLL_FILM
+                         else f'film profile "{how["film_profile"]}"' if how["film_profile"] else "colour of each frame on its own")
         parts.append("no dust removal (not possible on B&W film)" if film == "mono" else
                      "dust removal by IR Clean" if how["clean"] else "no dust removal")
         if how["restore"]:
@@ -436,6 +475,7 @@ class DevelopMixin:
         out = self._dev_out_folder()
         logf = out / "Develop log.txt"
         extras = d["extras"]
+        replace = bool(d.get("replace"))
 
         def log(line):
             try:
@@ -447,9 +487,11 @@ class DevelopMixin:
         log(f"Coolscan re-develop, {time.strftime('%Y-%m-%d %H:%M:%S')}")
         log(f"From: {d['folder']}")
         log(f"Files: {len(wanted)}" + (" (with the in-between steps as well)" if extras else ""))
+        if replace:
+            log(f"Each new picture takes the place of the roll's finished one; that one is kept in {EARLIER_FOLDER}/{out.name}/")
         started = time.time()
         saved, failed, done = [], [], []
-        d["results"] = {"folder": self._short_path(out), "saved": saved, "failed": failed, "running": True}
+        d["results"] = {"folder": self._short_path(out), "saved": saved, "failed": failed, "running": True, "replaced": 0}
         self._dev_bump()
         try:
             for k, entry in enumerate(wanted):
@@ -459,6 +501,8 @@ class DevelopMixin:
                 self.progress = {"phase": f"{name} ({k + 1} of {len(wanted)})", "done": k, "total": len(wanted)}
                 try:
                     files = self._dev_one(entry, out, extras, log)
+                    if replace and self._dev_replace(out, files[0], name, log):
+                        d["results"]["replaced"] += 1
                     saved.extend(files)
                     done.append(name)
                 except Cancelled:
@@ -488,6 +532,48 @@ class DevelopMixin:
             self._dev_bump()
         self.say(f"re-develop finished: {len(wanted) - len(failed)} of {len(wanted)} file(s) saved in "
                  f"{self._short_path(out)}, in {clock(took)}")
+
+    def _dev_replace(self, out, made, name, log):
+        """The picture just made (out/made) takes the place of the roll's finished picture of the RAW file
+        `name`: same folder, same name, so its stars, tags, crop and exports carry on. The picture it
+        replaces is moved, never deleted, to Earlier versions/<this run>/. True when it was put in place."""
+        raw_dir = Path(self.dev["folder"])
+        if raw_dir.name != "RAW":
+            log(f"{name}: left in {out.name}/ (only pictures of a roll with a RAW folder are put in place)")
+            return False
+        roll = raw_dir.parent
+        target = next((f / name for f in finished_dirs(roll) + [roll] if (f / name).is_file()), None)
+        try:
+            if target is None:
+                target = finished_dir(roll) / name          # a frame that had only its RAW file
+                target.parent.mkdir(parents=True, exist_ok=True)
+                kept = None
+            else:
+                keep = roll / EARLIER_FOLDER / out.name
+                keep.mkdir(parents=True, exist_ok=True)
+                kept = self._free_name(keep, name)
+                os.replace(target, kept)
+            try:
+                os.replace(out / made, target)
+            except OSError:
+                if kept is not None:
+                    os.replace(kept, target)                 # put the old one back: never leave the place empty
+                raise
+        except OSError as e:
+            log(f"{name}: could not be put in place ({getattr(e, 'strerror', None) or e}); it is in {out.name}/")
+            self.say(f"re-develop: {name} could not be put in the finished picture's place; it stays in {out.name}/")
+            return False
+        rel = str(target.relative_to(roll)).replace(os.sep, "/")
+        if hasattr(self, "_lib_write_file"):
+            try:   # the stars, tags, caption and date kept in Scanned pictures go into the new file too
+                m = self._lib_marks(roll)["pictures"].get(rel)
+                if m:
+                    self._lib_write_file(roll, rel, m)
+            except Exception as e:  # noqa: BLE001 - the picture is in place; only its marks are missing in the file
+                log(f"{name}: in place, but its tags could not be written into the file ({e})")
+        log(f"{name}: now {rel}" + (f"; the one before is {EARLIER_FOLDER}/{out.name}/{kept.name}" if kept else ""))
+        self.say(f"re-develop: {rel} replaced" + (f", the one before kept in {EARLIER_FOLDER}/{out.name}/" if kept else ""))
+        return True
 
     def _dev_one(self, entry, out, extras, log):
         name = entry["name"]

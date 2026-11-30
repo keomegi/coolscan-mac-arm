@@ -4,7 +4,7 @@
 // a whole roll), search every roll, crop or turn into new files (nothing is overwritten), compare
 // versions, and hand pictures to Finder, Lightroom or a small JPEG.
 const $ = id => document.getElementById(id);
-const FILM_WORDS = {negative: 'Colour negative', positive: 'Slide (positive)', kodachrome: 'Kodachrome',
+const FILM_WORDS = {negative: 'Colour negative', positive: 'Slide / positive', kodachrome: 'Kodachrome',
   mono: 'B&W negative (silver)', chromo: 'B&W chromogenic (C-41)'};
 let rolls = [], roll = null, savedDesc = '', items = [], at = -1, alt = null, info = null;
 let viewOrig = false, stamp = 0;   // showing the picture without its crop and turn; goes up with every change
@@ -94,9 +94,11 @@ async function loadRolls() {
     const li = el('li'), b = el('button');
     b.dataset.key = it.key;
     const nm = el('span', 'rname', it.name);
-    if (it.current) nm.appendChild(el('span', 'rtag', 'scanning into'));
-    if (it.rescan) { const t = el('span', 'rtag', '🎞 ' + it.rescan); t.title = it.rescan + ' to scan again'; nm.appendChild(t); }
+    const tags = el('span', 'rtags');   // a row of their own under the name, so a long roll name never cuts them off
+    if (it.current) tags.appendChild(el('span', 'rtag', 'scanning into'));
+    if (it.rescan) { const t = el('span', 'rtag', '🎞 ' + it.rescan); t.title = it.rescan + ' to scan again'; tags.appendChild(t); }
     b.appendChild(nm);
+    if (tags.childNodes.length) b.appendChild(tags);
     const dates = it.first ? (it.first === it.last ? it.first : it.first + ' – ' + it.last) : '';
     b.appendChild(el('span', 'rsub', it.count + ' picture' + (it.count === 1 ? '' : 's') + (it.raw ? ' · RAW' : '') + (dates ? ' · ' + dates : '')));
     if (it.description) b.appendChild(el('span', 'rdesc', it.description));
@@ -990,18 +992,36 @@ function stopCrop(reload) {
 }
 // the picture's size as turned (the crop is marked on the turned picture)
 function turnedPixels() { const t = (info && info.edit && info.edit.turns) || 0; return t % 2 ? [info.pixels[1], info.pixels[0]] : info.pixels; }
-// Auto crop's guess (learned from your crops, or the built-in rule) as the box to start from; nothing is saved
-async function autoBox() {
-  const p = items[at], file = current();
+// The Shape box: the same shapes as on the scanning screen. It starts at the default shape (Settings, Crop).
+let shapeDefault = null;
+function syncShape(d) {
+  d = d || 'free'; if (d === shapeDefault) return;
+  shapeDefault = d; $('shape').value = d; if ($('shape').value !== d) $('shape').value = 'free';
+  document.body.classList.toggle('shaped', $('shape').value !== 'free');
+}
+// the shape to keep in pixels (long side / short side), or 0 for a free crop
+function shapeRatio() {
+  const v = $('shape').value;
+  if (v === 'free' || !info) return 0;
+  if (v === 'frame') { const [W, H] = turnedPixels(); return Math.max(W / H, H / W); }
+  return parseFloat(v) || 0;
+}
+// Auto crop's guess (learned from your crops, or the built-in rule) as the box to start from; nothing is saved.
+// With a shape picked, the box has that shape. again: a shape was just picked, so the box there is replaced.
+async function autoBox(again) {
+  const p = items[at], file = current(), shape = $('shape').value;
   say('cropmsg', 'Finding the edges of the picture…');
-  const r = await post('/api/library/autocrop', {key: p.key, file, save: false});
-  if (!cropping || items[at] !== p || current() !== file || drag || grab || rect) return;
+  const r = await post('/api/library/autocrop', {key: p.key, file, save: false, shape});
+  if (!cropping || items[at] !== p || current() !== file || drag || grab || (rect && !again) || $('shape').value !== shape) return;
   const one = r.ok && r.pictures && r.pictures[0];
   if (one && one.found) {
     rect = one.rect.slice(); drawBox();
-    say('cropmsg', 'The box is where auto crop puts it' + (r.learned ? ' (learned from your crops)' : '') + '. Drag its sides or corners to change it, then press Done.');
-  } else say('cropmsg', 'Auto crop found no border here. Drag on the picture to mark the part to keep, then press Done.');
+    const name = shape === 'free' ? '' : $('shape').selectedOptions[0].textContent;
+    say('cropmsg', 'The box is where auto crop puts it' + (name ? ', in the shape ' + name + (r.shape_learned ? ' (placed the way you place this shape)' : '') : (r.learned ? ' (learned from your crops)' : ''))
+      + (name ? '. Drag a corner to resize it or its middle to move it, then press Done.' : '. Drag its sides or corners to change it, then press Done.'));
+  } else if (!again) say('cropmsg', 'Auto crop found no border here. Drag on the picture to mark the part to keep, then press Done.');
 }
+$('shape').onchange = () => { document.body.classList.toggle('shaped', $('shape').value !== 'free'); if (cropping && info && $('shape').value !== 'free') autoBox(true); };
 function startCrop() {
   if (!info) return;
   setCompare(false);
@@ -1064,6 +1084,8 @@ $('imgwrap').addEventListener('pointerdown', ev => {
   const part = ev.target.closest ? ev.target.closest('#imgwrap [data-hit]') : null;
   let hit = (part && part.dataset.hit) || hitCrop(ev);
   const at0 = frac(ev);
+  // a shape picked: the box is resized by its corners only (a press on a side moves the box)
+  if (shapeRatio() && hit.length === 1 && ev.target.id !== 'rulx' && ev.target.id !== 'ruly') hit = rect ? 'move' : '';
   if (ev.target.id === 'rulx' || ev.target.id === 'ruly') {   // a press on a ruler brings the nearest edge there
     if (!rect) rect = [0, 0, 1, 1];
     hit = ev.target.id === 'rulx' ? (Math.abs(at0[0] - rect[0]) <= Math.abs(at0[0] - rect[2]) ? 'l' : 'r')
@@ -1082,11 +1104,11 @@ $('imgwrap').addEventListener('pointerdown', ev => {
   drawBox();
 });
 $('imgwrap').addEventListener('pointermove', ev => {
-  if (cropping && !drag && !grab) $('imgwrap').style.cursor = CURSORS[hitCrop(ev)] || 'crosshair';
+  if (cropping && !drag && !grab) { let h = hitCrop(ev); if (shapeRatio() && h.length === 1) h = 'move'; $('imgwrap').style.cursor = CURSORS[h] || 'crosshair'; }
   if (grab) { moveGrab(ev); return; }
   if (!drag) return;
   let [x, y] = frac(ev);
-  const shape = parseFloat($('shape').value);
+  const shape = shapeRatio();
   if (shape && info) {
     // keep the shape in pixels, either way round (wide when the drag is wider than tall)
     const [W, H] = turnedPixels();
@@ -1133,7 +1155,7 @@ function moveGrab(ev) {
   if (g.hit.includes('r')) r[2] = Math.max(x, r[0] + min);
   if (g.hit.includes('t')) r[1] = Math.min(y, r[3] - min);
   if (g.hit.includes('b')) r[3] = Math.max(y, r[1] + min);
-  const shape = parseFloat($('shape').value);
+  const shape = shapeRatio();
   if (shape && g.hit.length === 2) {
     // a corner with a shape chosen: the height follows the width, the way round the crop already is
     const [W, H] = turnedPixels(), wide = (g.rect0[2] - g.rect0[0]) * W >= (g.rect0[3] - g.rect0[1]) * H;
@@ -1239,9 +1261,9 @@ function drawLoupe(ev, hit) {
 window.addEventListener('resize', drawBox);
 $('b-cropsave').onclick = async () => {
   if (!rect) return;
-  const p = items[at], r0 = rect;
+  const p = items[at], r0 = rect, shape = $('shape').value;
   stopCrop();
-  await changed(await post('/api/library/crop', {key: p.key, file: current(), rect: r0}), 'Cropped. The file stays as it is; Export makes a copy with the crop.'
+  await changed(await post('/api/library/crop', {key: p.key, file: current(), rect: r0, shape}), 'Cropped. The file stays as it is; Export makes a copy with the crop.'
     + (learnState && learnState.on ? ' ✓ Auto crop will learn from this crop.' : ''));
   learnShow();
 };
@@ -1482,7 +1504,7 @@ function learnReport(r) {
 let learnState = null, learnTimer = null;
 async function learnShow() {
   let r; try { r = await (await fetch('/api/croplearn')).json(); } catch (e) { return; }
-  learnState = r;
+  learnState = r; syncShape(r.shape_default);
   const line = !r.on ? 'Off (Settings, Crop tab): your crops are not learned from.'
     : r.busy ? 'Learning from your crops…'
     : (r.use ? 'Auto crop crops your way: ' : 'Auto crop uses the built-in rule for now. ') + (r.model ? 'learned from ' + r.model.pictures + ' crops' + (r.use ? ' with the ' + (KIND[r.running_kind] || '').toLowerCase() : '') + '. ' : '')
@@ -1568,6 +1590,6 @@ $('a-croplearn').onclick = async () => {
     const f = document.createElement('iframe'); f.src = '/?settings=1'; f.title = 'Settings'; dlg.textContent = ''; dlg.appendChild(f); dlg.showModal();
   }
   b.onclick = open;
-  window.addEventListener('message', ev => { if (ev.origin === location.origin && ev.data === 'coolscan-settings-closed' && dlg && dlg.open) dlg.close(); });
+  window.addEventListener('message', ev => { if (ev.origin === location.origin && ev.data === 'coolscan-settings-closed' && dlg && dlg.open) { dlg.close(); learnShow(); } });
   document.addEventListener('keydown', ev => { if ((ev.metaKey || ev.ctrlKey) && ev.key === ',') { ev.preventDefault(); open(); } });
 })();

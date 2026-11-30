@@ -267,7 +267,7 @@ check("...and a frame scanned as it was, on a strip where another frame was turn
       ("scan", 0, tl.W_SCANNED_STRIP) in sm)
 app.rotate([0], 1)                    # turned again after the scan
 check("turned again after the scan: the later turn replaces the earlier", sorted(samples()) == [("scan", 0, 0.7), ("scan", 2, 1.0)], str(samples()))
-saved0 = [f for f in app.frame_saved[0][-1]["files"] if f.startswith("Positive/")][0]
+saved0 = [f for f in app.frame_saved[0][-1]["files"] if f.startswith("Finished/")][0]
 roll = pathlib.Path(app.roll_dir())
 lk = [r["key"] for r in app.library_rolls().get("rolls", []) if r["name"] == roll.name]
 lk = lk[0] if lk else roll.name
@@ -280,7 +280,7 @@ res = app.library_turn(lk, saved0, 3)
 sm = samples()
 check("turned later in the Library: that replaces the scanning screen's example of the picture (still one per picture)",
       res.get("ok") and len(sm) == n_before and ("library", 0, 1.0) in sm and ("scan", 2, 1.0) not in sm, f"{res} {sm}")
-g = app.turnlearn_library_guess(lk, [f for f in app.frame_saved[1][-1]["files"] if f.startswith("Positive/")][0])
+g = app.turnlearn_library_guess(lk, [f for f in app.frame_saved[1][-1]["files"] if f.startswith("Finished/")][0])
 check("opening the other picture in the Library does not add a second example (it has the scan's)", len(samples()) == n_before)
 app.thumbnail()                       # a new strip
 app.scan([2])

@@ -30,7 +30,7 @@ check("counts on in the folder", f"{D}_003.tif" in names(out), str(names(out)))
 app.settings["film_description"] = "should not be written"
 check("no Description.txt in a plain folder", not app._write_description() and not (out / "Description.txt").exists())
 app, out = fresh(use_roll=False, archive=True, ir=True); app.scan([0])
-check("Archive mode: RAW/ and Positive/ in the folder", names(out) == [f"Positive/{D}_001.tif", f"RAW/{D}_001.tif", f"RAW/{D}_001_IR.tif"], str(names(out)))
+check("Archive mode: RAW/ and Positive/ in the folder", names(out) == [f"Finished/{D}_001.tif", f"RAW/{D}_001.tif", f"RAW/{D}_001_IR.tif"], str(names(out)))
 app, out = fresh(); app.scan([0]); app.settings["use_roll"] = False; app.scan([1])
 check("switching off mid-way: next file goes to the folder", f"{D}_001.tif" in names(out) and f"Roll 001/{D}_001_R001.tif" in names(out), str(names(out)))
 app.settings["use_roll"] = True

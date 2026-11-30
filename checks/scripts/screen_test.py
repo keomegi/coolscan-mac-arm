@@ -91,7 +91,7 @@ check("the infrared file is cropped the same as the picture", len(names) == 2 an
 app, out = fresh(archive=True, ir=False)
 app.set_crop(0, (0.25, 0.25, 0.75, 0.75))
 app.scan([0])
-raw, pos = size(only(out / "Roll 001" / "RAW")[0]), size(only(out / "Roll 001" / "Positive")[0])
+raw, pos = size(only(out / "Roll 001" / "RAW")[0]), size(only(out / "Roll 001" / "Finished")[0])
 check("Archive mode: RAW keeps the whole frame, Positive is cropped",
       raw == whole and abs(pos[0] - whole[0] / 2) <= 1 and abs(pos[1] - whole[1] / 2) <= 1, f"RAW {raw}, Positive {pos}")
 app, out = fresh(negatives="both")

@@ -32,6 +32,7 @@ CHECKS = {
     "crop_scan_test.py": ("scanning only the crop", None),
     "auto_crop_test.py": ("auto crop", None),
     "croplearn_test.py": ("the learning auto crop", None),
+    "cropshape_test.py": ("a crop kept to a shape: auto crop in that shape, each shape learned on its own, the default shape", None),
     "turnlearn_test.py": ("the learning auto rotate", None),
     "frame_fit_test.py": ("frames fitted to the gaps, nudged by hand; Auto crop trim and sides", None),
     "autoturn_verdict_test.py": ("auto rotate's own turns: Accept / Reject; strip upside down first; learn from the whole Library", None),
