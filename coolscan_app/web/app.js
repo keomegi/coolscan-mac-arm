@@ -676,44 +676,60 @@ function drawTiles() {
   $('noframes').hidden = n > 0;
 }
 
-// moving a frame's window along the strip by hand: +1 = later along the strip = to the right on the
-// thumbnail as the scanner sends it, so to the left on screen when every frame is turned 180°
+// moving frames along the strip by hand: one set of arrows, for the frame looked at or for every frame
+// together. +1 = later along the strip = to the right on the thumbnail as the scanner sends it, so to
+// the left on screen when every frame is turned 180°
+let posAll = false, posSaid = '', posSaidUntil = 0;
+function posSay(t) { posSaid = t; posSaidUntil = Date.now() + 4000; $('posinfo').textContent = t; $('posinfo').classList.add('warn'); }
 async function nudge(screenDir, reset, big) {
-  if (cur === null) return;
+  if (!posAll && cur === null) return;
   const steps = screenDir * (S.settings.rotate180 ? -1 : 1) * (big ? 10 : 1);
-  const r = await api('/api/nudge', reset ? {frame: cur, reset: true} : {frame: cur, steps});
-  if (r && r.busy) $('posinfo').textContent = 'Wait until the scan finishes.';
+  const before = JSON.stringify(S.boxes || []);
+  const body = posAll ? {strip: true} : {frame: cur};
+  if (reset) body.reset = true; else body.steps = steps;
+  const r = await api('/api/nudge', body);
+  if (r && r.busy) return posSay('Wait until the scan finishes.');
+  posSaid = '';
+  try { const s = await (await fetch('/api/state')).json(); if (s && s.boxes) { S = s; render(true); } } catch (e) { /* the next poll shows it */ }
+  if (!reset && JSON.stringify(S.boxes || []) === before)
+    posSay((posAll ? 'The frames are' : 'Frame ' + (cur + 1) + ' is') + ' at the end of the strip: no further ' + (screenDir > 0 ? 'right' : 'left') + '.');
 }
 $('b-nudgel').onclick = (e) => nudge(-1, false, e.shiftKey); $('b-nudger').onclick = (e) => nudge(1, false, e.shiftKey); $('b-nudge0').onclick = () => nudge(0, true);
 $('b-nudgell').onclick = () => nudge(-1, false, true); $('b-nudgerr').onclick = () => nudge(1, false, true);
-// every frame on the strip together (the frames were all put a bit too far one way); Shift = 5 presses
-async function nudgeStrip(screenDir, reset, ev, big) {
-  const steps = screenDir * (S.settings.rotate180 ? -1 : 1) * (big ? 10 : ev && ev.shiftKey ? 5 : 1);
-  const r = await api('/api/nudge', reset ? {strip: true, reset: true} : {strip: true, steps});
-  if (r && r.busy) $('posinfo').textContent = 'Wait until the scan finishes.';
-}
-$('b-stripl').onclick = (e) => nudgeStrip(-1, false, e); $('b-stripr').onclick = (e) => nudgeStrip(1, false, e);
-$('b-strip0').onclick = () => nudgeStrip(0, true);
-$('b-stripll').onclick = (e) => nudgeStrip(-1, false, e, true); $('b-striprr').onclick = (e) => nudgeStrip(1, false, e, true);
-function drawStripOffset(busy) {   // by the frames: every frame on the strip together, like Nikon Scan's Strip Film Offset
-  const w0 = tile(0).window, on = !!S.settings.show_frame_offset && !!w0 && !!S.thumb;
-  $('stripoff').hidden = !on; if (!on) return;
-  const v = Math.round(w0.strip_moved || 0) * (S.settings.rotate180 ? -1 : 1);
-  $('stripoffval').textContent = (v > 0 ? '+' : '') + v + '%';
-  $('b-strip0').hidden = !w0.strip_shift;
-  for (const id of ['b-stripll', 'b-stripl', 'b-stripr', 'b-striprr', 'b-strip0']) $(id).disabled = busy;
+$('b-posone').onclick = () => { posAll = false; posSaid = ''; render(true); };
+$('b-posall').onclick = () => { posAll = true; posSaid = ''; render(true); };
+$('stripboxes').onclick = (ev) => { const b = ev.target.closest('.sbox'); if (b) look(+b.dataset.i); };
+function drawStripMap() {   // the whole strip with a box per frame: where each frame's window sits
+  const img = $('stripimg'), src = '/thumb.png?v=' + S.thumb_v;
+  if (img.dataset.src !== src) { img.dataset.src = src; img.src = src; }
+  const box = $('stripboxes'), boxes = S.boxes || [];
+  while (box.children.length > boxes.length) box.lastChild.remove();
+  while (box.children.length < boxes.length) { const d = document.createElement('div'); d.className = 'sbox'; d.appendChild(document.createElement('span')); box.appendChild(d); }
+  boxes.forEach((b, k) => {
+    const d = box.children[k];
+    d.dataset.i = b.i; d.style.left = (b.x * 100) + '%'; d.style.width = (b.w * 100) + '%';
+    d.classList.toggle('cur', b.i === cur); d.classList.toggle('all', posAll); d.classList.toggle('odd', k % 2 === 1);
+    d.firstChild.textContent = b.i + 1;
+  });
 }
 function drawFramePos(t, busy) {
-  drawStripOffset(busy);
   const w = t.window, show = !!S.settings.show_frame_offset && cur !== null && !!w && !!S.thumb;
   $('framepos').hidden = !show; if (!show) return;
+  drawStripMap();
+  $('b-posone').setAttribute('aria-pressed', String(!posAll)); $('b-posall').setAttribute('aria-pressed', String(posAll));
+  $('b-posone').textContent = 'This frame (' + (cur + 1) + ')';
   const flip = S.settings.rotate180 ? -1 : 1;
-  const m = Math.round(w.moved || 0), dir = (w.shift || 0) * flip;
-  $('posinfo').textContent = [w.fitted ? 'placed on the gaps' : w.realigned ? 'moved off the gap onto its own picture'
-      : w.rebuilt ? 'laid out again from the gaps (the scanner\'s frames overlapped)'
-      : (S.settings.frame_auto ? 'no clear gap: where the scanner put it' : 'where the scanner put it'),
-    w.shift ? 'moved ' + Math.abs(m) + '% ' + (dir > 0 ? 'right' : 'left') : ''].filter(Boolean).join(' · ');
-  $('b-nudge0').hidden = !w.shift;
+  const side = (n, pct) => 'moved ' + Math.abs(Math.round(pct || 0)) + '% ' + (n * flip > 0 ? 'right' : 'left');
+  let words;
+  if (posAll) words = w.strip_shift ? 'All frames ' + side(w.strip_shift, w.strip_moved) : 'All frames: not moved';
+  else words = 'Frame ' + (cur + 1) + ': ' + [w.shift ? side(w.shift, w.moved) : 'not moved',
+      w.fitted ? 'placed on the gaps' : w.realigned ? 'moved off the gap onto its own picture'
+      : w.rebuilt ? 'laid out again from the gaps (the scanner\'s frames overlapped)' : '',
+      w.strip_shift ? 'all frames ' + side(w.strip_shift, w.strip_moved) : ''].filter(Boolean).join(' · ');
+  const said = posSaid && Date.now() < posSaidUntil;
+  $('posinfo').textContent = said ? posSaid : words; $('posinfo').classList.toggle('warn', !!said);
+  $('b-nudge0').hidden = !(posAll ? w.strip_shift : w.shift);
+  $('b-nudge0').textContent = posAll ? 'Reset all' : 'Reset';
   for (const id of ['b-nudgell', 'b-nudgel', 'b-nudger', 'b-nudgerr', 'b-nudge0']) $(id).disabled = busy;
 }
 function drawViewer(busy) {
