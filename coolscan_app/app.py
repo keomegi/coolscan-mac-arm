@@ -1110,8 +1110,9 @@ class App(SettingsMixin, FrameSettingsMixin, RollsMixin, ScanMixin, TestMixin, D
         if STRIP_CACHE.exists():
             self._forget_strip_cache()
             gone.append("the kept strip (the next thumbnail is a fresh pass)")
-        if getattr(self, "dev_cache", None):
+        if getattr(self, "dev_cache", None) or getattr(self, "dev_recent", None):
             self.dev_cache = {}
+            self.dev_recent = []
             gone.append("the re-develop view's pictures")
         self.test_pass_cache = None
         package = Path(__file__).resolve().parent

@@ -3,7 +3,7 @@
 Uses the pretend scanner to make a roll in Archive mode, then develops it again. With a path to a
 real RAW file as the first argument (e.g. one of the LS-40 RAW files in ice-harness), that file is
 developed too."""
-import sys, json, time, tempfile, pathlib, hashlib, shutil, threading, urllib.request
+import os, sys, json, time, tempfile, pathlib, hashlib, shutil, threading, urllib.request
 sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__)))
 import numpy as np
 import cs_next as cs
@@ -321,5 +321,36 @@ check("...and used: the picture changes, no note", not app.dev["notes"] and any(
 check("...and the log's words name it", "roll's film correction" in app._dev_words("negative"), app._dev_words("negative"))
 app.develop_set({"how": {"film": "positive"}}); app.develop_look()
 check("a slide takes no film correction whatever is chosen", app._dev_how("positive")["profile"] is None)
+
+print("M a quick first look, and files looked at before are kept ready")
+app, out = fresh()
+app.scan([0, 1, 2])
+app.develop_folder(roll="Roll 001")
+names = [f["name"] for f in app.dev["files"]]
+seen = []
+bump = app._dev_bump
+def watching():
+    seen.append(sorted(app.dev_cache.get("pictures", {}))); bump()
+app._dev_bump = watching
+app.develop_look()
+check("the scan and the developed picture are shown first, the two with the dust removed after", seen[:2] == [["film", "raw"], ["clean", "film", "final", "raw"]], str(seen))
+st = app.develop_state()
+check("the page is told when each was made (the first two are not fetched again)", st["made"]["raw"] == st["made"]["film"] < st["made"]["clean"] == st["made"]["final"], str(st["made"]))
+first = app.dev_cache["pictures"]["final"][1]
+app.develop_set({"current": names[1]}); app.develop_look()
+app.develop_set({"current": names[0]}); n_log = len(app.log); seen.clear(); app.develop_look()
+check("going back to a file is at once: nothing read or made again", app.dev_cache["pictures"]["final"][1] is first and len(seen) == 1 and not any("reading" in l for l in app.log[n_log:]), str(app.log[n_log:]))
+check("the page has all four straight away", app.develop_state()["have"] == ["clean", "film", "final", "raw"])
+app.develop_set({"current": names[2]}); app.develop_look()
+check("no more than three files are kept", len(app.dev_recent) == 2 and {c["name"] for c in app.dev_recent} == set(names[:2]))
+app.develop_set({"how": {"restore": 2}}); seen.clear(); app.develop_look()
+check("other settings: made again, in the same two steps", len(seen) == 2 and seen[0] == ["film", "raw"], str(seen))
+app.develop_set({"how": {"clean": False}}); seen.clear(); app.develop_look()
+check("dust removal off: all four in one step", seen == [["clean", "film", "final", "raw"]], str(seen))
+os.utime(pathlib.Path(app.dev["folder"]) / names[0])
+app.develop_set({"current": names[0]}); n_log = len(app.log); app.develop_look()
+check("a kept file that changed on disk is read again", any("reading" in l for l in app.log[n_log:]))
+app.develop_folder(roll="Roll 001")
+check("another folder (or the same again) lets the kept ones go", app.dev_recent == [] and not app.dev_cache)
 
 print("\nall passed" if not bad else f"\n{len(bad)} FAILED: " + "; ".join(bad))

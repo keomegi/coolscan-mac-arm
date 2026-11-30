@@ -90,6 +90,7 @@ class DevelopMixin:
             "untag": True,        # take the Library's re-develop tag off each file developed
         }
         self.dev_cache = {}       # the file on show, read and worked on, so switching views is quick
+        self.dev_recent = []      # the files looked at just before it, kept whole: going back to one is at once
 
     # ------------------------------------------------------------------ for the page
     def develop_state(self):
@@ -101,6 +102,8 @@ class DevelopMixin:
                 # the versions ready to show: only once they are of the file on show and up to date
                 "have": sorted(self.dev_cache.get("pictures", {}))
                 if self.dev_cache.get("name") == d["current"] and not d["stale"] else [],
+                # the v each version on show was made at: a version that did not change is not fetched again
+                "made": dict(self.dev_cache.get("made", {})) if self.dev_cache.get("name") == d["current"] else {},
 }
 
     def _dev_bump(self):
@@ -155,6 +158,7 @@ class DevelopMixin:
         for f in files:
             d["frames"][f["name"]] = {"turns": 0, "crop": f.get("crop")}
         self.dev_cache = {}
+        self.dev_recent = []
         d["current"] = files[0]["name"]
         d["stale"] = True
         self.say(f"re-develop: {len(files)} file(s) in {self._short_path(folder)}")
@@ -330,9 +334,8 @@ class DevelopMixin:
             entry = next((f for f in d["files"] if f["name"] == name), None)
             if entry is None:
                 return
-            cache = self.dev_cache
-            if cache.get("name") != name:
-                self.dev_cache = cache = {"name": name}
+            cache = self._dev_cache_for(name)
+            if "planes" not in cache:
                 self.say(f"re-develop: reading {name}")
                 cache["planes"], cache["ir"], cache["info"], cache["exposures"] = self._dev_read(name)
             film, guess = self._dev_film(entry)
@@ -341,9 +344,6 @@ class DevelopMixin:
             planes, ir, info, exposures = cache["planes"], cache["ir"], cache["info"], cache["exposures"]
             want_clean = how["clean"] and ir is not None
             key_clean = (film, how["dust_method"])
-            if want_clean and cache.get("clean_key") != key_clean:
-                cache["clean"] = self._dev_clean(planes, ir, info, film, name)
-                cache["clean_key"] = key_clean
             if ir is None:
                 notes.append("This file has no infrared, so there is no dust removal to show.")
             elif not how["clean"]:
@@ -353,25 +353,75 @@ class DevelopMixin:
                 raise Cancelled
             hw = self._dev_how(film)
             icc = info.get("icc")
-            clean = cache["clean"] if want_clean else planes
-            pics = {"raw": ("scanned", planes), "clean": ("scanned", clean)}
-            film_pos = self._positive(planes, icc, exposures, hw)
-            final_pos = film_pos if clean is planes else self._positive(clean, icc, exposures, hw)
+            made_key = json.dumps([film, hw, bool(want_clean), list(key_clean)], sort_keys=True, default=str)
+            if cache.get("made_key") == made_key and len(cache.get("pictures", {})) == len(VIEWS):
+                # looked at before with these settings (it was kept): there at once
+                d["notes"] = notes
+                d["v"] += 1
+                self._dev_bump()
+                continue
+            cache.pop("made_key", None)
             space = hw["colour_space"] if hw["colour_space"] in COLOUR_SPACES else (
                 "sRGB IEC61966-2.1" if film in ("negative", "mono", "chromo") else "scanner")
-            pics["film"] = ("positive", film_pos[0])
-            pics["final"] = ("positive", final_pos[0])
             # one stretch for both views as scanned, so that only what the dust removal did differs; the
             # same for all three colours, so the film looks as it is (a colour negative stays orange)
             small = [shrink(p) for p in planes]
             got = [np.percentile(p, (0.1, 99.9)) for p in small]
             ends = [(min(g[0] for g in got), max(g[1] for g in got))] * len(planes)
-            cache["pictures"] = pics
+            # first what needs no dust removal: the scan as it is and the developed picture. They are shown
+            # at once; the two with the dust removed follow (the wait for those was what made a click slow)
+            pics = {"raw": ("scanned", planes)}
+            cache["pictures"], cache["small"], cache["made"] = pics, {}, {"raw": d["v"] + 1, "film": d["v"] + 1}
             cache["space"], cache["ends"], cache["film"] = space, ends, film
-            cache["small"] = {}
+            self.progress = {"phase": "developing the picture", "done": 0, "total": 0}
+            film_pos = self._positive(planes, icc, exposures, hw)
+            pics["film"] = ("positive", film_pos[0])
+            if not want_clean:
+                pics["clean"], pics["final"] = ("scanned", planes), ("positive", film_pos[0])
+                cache["made"].update(clean=d["v"] + 1, final=d["v"] + 1)
+                cache["made_key"] = made_key
             d["notes"] = notes
             d["v"] += 1
             self._dev_bump()
+            if not want_clean:
+                continue
+            if self.cancel:
+                raise Cancelled
+            if d["stale"] or d["current"] != name:
+                continue   # another file was clicked meanwhile: straight on to that one
+            if cache.get("clean_key") != key_clean:
+                cache["clean"] = self._dev_clean(planes, ir, info, film, name)
+                cache["clean_key"] = key_clean
+            clean = cache["clean"]
+            self.progress = {"phase": "the picture with the dust removed", "done": 0, "total": 0}
+            final_pos = self._positive(clean, icc, exposures, hw)
+            pics["clean"], pics["final"] = ("scanned", clean), ("positive", final_pos[0])
+            cache["made"].update(clean=d["v"] + 1, final=d["v"] + 1)
+            cache["made_key"] = made_key
+            d["v"] += 1
+            self._dev_bump()
+
+    DEV_KEEP = 2   # files kept ready besides the one on show (each is some 300 MB of pictures in memory)
+
+    def _dev_cache_for(self, name):
+        """The kept work on the file `name`, made the one on show: the one on show already, one looked at
+        just before (kept, so going back to it takes no time), or a fresh one. A file that changed on
+        disk since is read again."""
+        try:
+            stamp = os.stat(Path(self.dev["folder"]) / name).st_mtime_ns
+        except OSError:
+            stamp = None
+        cur = self.dev_cache
+        if cur.get("name") != name:
+            recent = [c for c in getattr(self, "dev_recent", []) if c.get("name") != name]
+            found = next((c for c in getattr(self, "dev_recent", []) if c.get("name") == name), None)
+            if cur.get("planes") is not None:
+                recent.insert(0, cur)
+            self.dev_recent = recent[:self.DEV_KEEP]
+            self.dev_cache = cur = found or {"name": name}
+        if cur.get("stamp") != stamp:
+            self.dev_cache = cur = {"name": name, "stamp": stamp}
+        return cur
 
     def _dev_profile_notes(self, film, exposures):
         how = self.dev["how"]
@@ -410,7 +460,7 @@ class DevelopMixin:
         """The picture of one version of the file on show, turned as asked: whole (at most 1600 px) or a
         piece at full size around the spot picked."""
         cache = self.dev_cache
-        if view not in VIEWS or "pictures" not in cache:
+        if view not in VIEWS or view not in cache.get("pictures", {}):
             return None
         k = self.dev["frames"].get(cache["name"], {}).get("turns", 0)
         full = cache["pictures"][view][1]

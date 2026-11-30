@@ -162,10 +162,13 @@ function drawLook() {
   if (sig === shownLook) return;
   shownLook = sig;
   if (!ready) return;
-  $('overhint').textContent = 'Shown large: ' + D.view_words[D.view] + '. Click a spot to see it at full size in all four versions, below. Click one of the four to show it large; click it again to enlarge its piece.';
-  const stamp = encodeURIComponent(D.current) + '-' + D.v + '-' + f.turns;
-  $('overimg').src = '/develop/view/' + D.view + '.png?s=' + stamp;
-  $('overimg').alt = D.view_words[D.view] + ', ' + D.current;
+  // the two versions with the dust removed come a little after the other two: until then the large picture
+  // is the developed one, and their boxes wait
+  const view = D.have.includes(D.view) ? D.view : D.have.includes('film') ? 'film' : D.have[0], made = D.made || {};
+  $('overhint').textContent = (view === D.view ? 'Shown large: ' + D.view_words[view] : 'Shown large for now: ' + D.view_words[view] + ' (' + D.view_words[D.view] + ' is being made)') + '. Click a spot to see it at full size in all four versions, below. Click one of the four to show it large; click it again to enlarge its piece.';
+  const stampOf = v => encodeURIComponent(D.current) + '-' + (made[v] || D.v) + '-' + f.turns + '-' + JSON.stringify(f.crop || 0);
+  const big = '/develop/view/' + view + '.png?s=' + stampOf(view); if ($('overimg').getAttribute('src') !== big) $('overimg').src = big;
+  $('overimg').alt = D.view_words[view] + ', ' + D.current;
   const m = $('mark'); m.style.left = 100 * D.piece[0] + '%'; m.style.top = 100 * D.piece[1] + '%'; m.hidden = cropping;
   if (!drag) placeCrop(f.crop);
   const box = $('pieces');
@@ -174,11 +177,11 @@ function drawLook() {
     for (const v of D.views) { const fig = document.createElement('figure'); fig.appendChild(document.createElement('img')); fig.appendChild(document.createElement('figcaption')); fig.dataset.view = v; box.appendChild(fig); }
   }
   for (const v of D.views) {
-    const fig = box.querySelector('figure[data-view="' + v + '"]'); fig.className = v === D.view ? 'on' : '';
+    const fig = box.querySelector('figure[data-view="' + v + '"]'), there = D.have.includes(v); fig.className = (v === D.view ? 'on' : '') + (there ? '' : ' wait');
     fig.dataset.view = v; fig.tabIndex = 0; fig.setAttribute('role', 'button'); fig.setAttribute('aria-pressed', String(v === D.view)); fig.title = v === D.view ? 'Shown large above. Click to enlarge this piece' : 'Show this version large';
     const img = fig.querySelector('img'); img.alt = D.view_words[v] + ', a piece at full size';
-    const src = '/develop/piece/' + v + '.png?s=' + stamp + '-' + D.piece.join('-'); if (img.getAttribute('src') !== src) img.src = src;
-    const cap = fig.querySelector('figcaption'); cap.textContent = D.view_words[v] + ' · full size' + (v === D.view ? ' · shown large' : '');
+    const src = '/develop/piece/' + v + '.png?s=' + stampOf(v) + '-' + D.piece.join('-'); if (there && img.getAttribute('src') !== src) img.src = src;
+    const cap = fig.querySelector('figcaption'); cap.textContent = D.view_words[v] + (there ? ' · full size' + (v === view ? ' · shown large' : '') : ' · being made…');
   }
 }
 
@@ -205,7 +208,8 @@ function drawResults() {
 function render() {
   if (!S) return;
   const D = dev(), busy = !!S.dev_job;
-  $('status').textContent = (S.demo ? 'DEMO · ' : '') + (D.folder ? D.folder : 'no folder picked yet');
+  const pr = S.dev_progress, doing = busy ? S.dev_job + (pr ? ': ' + pr.phase + (pr.total ? ' ' + Math.round(100 * pr.done / pr.total) + '%' : '') : '…') : '';
+  $('status').textContent = (S.demo ? 'DEMO · ' : '') + (D.folder ? D.folder : 'no folder picked yet') + (S.dev_job === 're-develop' ? ' · ' + doing : '');
   const n = ticked.size;
   $('b-run').textContent = n ? 'Develop ' + n + ' selected' : D.files.length ? 'Develop ' + D.files.length + ' file' + (D.files.length > 1 ? 's' : '') : 'Develop';
   $('b-run').disabled = busy || !D.files.length;
