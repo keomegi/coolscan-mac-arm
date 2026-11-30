@@ -69,6 +69,8 @@ def _tidy_rect(rect):
 
 
 class DevelopMixin:
+    DEV_REPLACE = True   # re-developed pictures go into Scanned pictures unless the tick is taken off (D, 30 November 2026)
+
     def _dev_reset(self):
         self.dev = {
             "folder": None,       # the folder the RAW files are in
@@ -86,7 +88,7 @@ class DevelopMixin:
             "notes": [],          # what the page should say about the file on show
             "results": None,      # what the last run saved
             "extras": False,      # also save the in-between steps
-            "replace": False,     # put each new picture in the place of the roll's finished one (that one is kept)
+            "replace": self.DEV_REPLACE,   # put each new picture in the place of the roll's finished one (that one is kept)
             "untag": True,        # take the Library's re-develop tag off each file developed
         }
         self.dev_cache = {}       # the file on show, read and worked on, so switching views is quick

@@ -25,6 +25,9 @@ def md5(p):
     return hashlib.md5(pathlib.Path(p).read_bytes()).hexdigest()
 
 
+cs.App.DEV_REPLACE = False   # the older sections expect a run to leave the finished pictures alone; section K turns it on
+
+
 def fresh(**kw):
     app = cs.App(demo=True)
     out = pathlib.Path(tempfile.mkdtemp())
@@ -283,7 +286,10 @@ before = {n: md5(roll / "Finished" / n) for n in names}
 app.library_edit("Roll 001", ["Finished/" + names[0]], {"stars": 4})
 marked = md5(roll / "Finished" / names[0])
 app.develop_folder(roll="Roll 001")
-check("off unless asked for", app.develop_state()["replace"] is False)
+check("off in these checks", app.develop_state()["replace"] is False)
+cs.App.DEV_REPLACE = True
+check("on when the app starts: re-developed pictures go into Scanned pictures", cs.App(demo=True).develop_state()["replace"] is True)
+cs.App.DEV_REPLACE = False
 app.develop_set({"replace": True, "how": {"tone": "nikon"}})
 app.develop_run([names[0]])
 run = newest(roll)
