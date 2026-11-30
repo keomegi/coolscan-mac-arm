@@ -185,6 +185,24 @@ check("the real source is Coolscan's own GitHub page, over https", U.Updater(roo
       and not U.Updater(root=root, source="")._allowed("https://github.com/someone/else/releases/download/v9/Coolscan-9.tar.gz")
       and U.Updater(root=root, source="")._allowed("https://github.com/keomegi/coolscan-mac-arm/releases/download/v1.5.0/Coolscan-1.5.0.tar.gz"))
 
+# ---- the question asked at start: quiet, and not asked again within 12 hours
+def quiet(u):
+    u.check_quietly()
+    for _ in range(100):
+        if u.checked or not any(t.name != "MainThread" and t.is_alive() and t.daemon and "run" in repr(t) for t in threading.enumerate()): break
+        time.sleep(0.05)
+    time.sleep(0.3)
+kept = Path(home) / ".coolscan-update-check.json"
+u = U.Updater(root=root, source="http://127.0.0.1:1", version="1.0.0"); quiet(u)
+check("at start, offline: nothing is said and nothing is kept", u.error == "" and u.latest is None and not kept.exists())
+u = updater(install("quiet")); quiet(u)
+check("at start: the newer version is found and the answer kept", u.state()["newer"] and kept.is_file())
+publish(tag="v7.0.0"); u2 = updater(u.root); quiet(u2)
+check("started again soon after: the kept answer is used, GitHub is not asked", u2.latest["version"] == "1.5.0")
+d = json.loads(kept.read_text()); d["at"] -= 13 * 3600; kept.write_text(json.dumps(d)); u3 = updater(u.root); quiet(u3)
+check("13 hours later: asked again", u3.latest["version"] == "7.0.0"); publish()
+check("Check for updates always asks", updater(u.root).check()["latest"]["version"] == "1.5.0")
+
 # ---- through the running app: the routes the Settings window uses, then a restart on the new version
 root = install("app"); before = snapshot(root)
 def start():

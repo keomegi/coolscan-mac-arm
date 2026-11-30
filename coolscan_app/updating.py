@@ -42,6 +42,7 @@ WORK = ".updates"               # in the app folder: the download while it is ch
 NEVER = {".git", ".venv", WORK, "logs", "Tests", "previous"}   # a package that holds any of these is refused
 KEPT_IF_CHANGED = ("models/",)  # what the app learns into: replaced only when it is still as the last release left it
 BACKUPS_KEPT = 3
+QUIET_HOURS = 12                # the question asked at start is not asked again sooner than this
 BIGGEST = 300 * 1024 * 1024     # a package larger than this is refused
 
 
@@ -244,11 +245,28 @@ class Updater:
         return self.state()
 
     def check_quietly(self):
-        """At start, in the background: failures are kept to itself."""
+        """At start, in the background, and at most once in 12 hours (the last answer is kept in a small
+        file in the home folder and used until then). Offline, or any other failure: nothing is said."""
         def run():
+            kept = Path.home() / ".coolscan-update-check.json"
+            try:
+                data = json.loads(kept.read_text(encoding="utf-8"))
+                if 0 <= time.time() - float(data["at"]) < QUIET_HOURS * 3600 and data.get("source") == self.api:
+                    latest = data["latest"]
+                    if latest is None or isinstance(latest.get("version"), str):
+                        self.latest, self.checked = latest, float(data["at"])
+                        return
+            except (OSError, ValueError, KeyError, TypeError, AttributeError):
+                pass
             self.check()
-            self.error = ""
-        threading.Thread(target=run, daemon=True).start()
+            failed, self.error = bool(self.error), ""
+            if not failed:
+                try:
+                    kept.write_text(json.dumps({"at": self.checked, "source": self.api, "latest": self.latest}), encoding="utf-8")
+                except OSError:
+                    pass
+        if not self.off:
+            threading.Thread(target=run, daemon=True).start()
 
     # -- updating
     def start(self, what):

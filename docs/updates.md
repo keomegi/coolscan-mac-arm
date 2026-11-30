@@ -8,10 +8,14 @@
 - **Update to …** downloads the release, checks it against its checksum, keeps a copy of every file it
   replaces, and puts the new files in. Then quit Coolscan and open it again.
 - **Go back to …** puts the version from before the last update back.
-- **Look for updates when the app starts** (on): one question to GitHub at start. The ⚙ button gets
-  a blue ring when a newer version is out.
+- **Look for updates when the app starts** (on): one question to GitHub at start, at most once in
+  12 hours. The ⚙ button gets a blue ring when a newer version is out. Offline, nothing happens.
 
 An update is refused while the scanner is busy.
+
+**What the checksum is good for.** The download comes from GitHub over https, and the checksum comes
+from the same release. So it catches a damaged or cut-off download, not a release that someone who
+got into the GitHub account has replaced. Releases are not signed.
 
 ## What is never touched
 
