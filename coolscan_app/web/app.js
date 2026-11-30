@@ -774,8 +774,8 @@ function drawViewer(busy) {
   sv.hidden = !saved.length && !cropping && !t.crop;
   sv.textContent = cropping ? 'Drag a side or corner of the box to choose the part to save, or its middle to move it, then press Done. The crop is used when this frame is scanned.'
     : [saved.length ? 'Saved from this frame: ' + saved.map(s => s.files.join(', ') + ' (' + clock(s.took) + ')').join(' · ')
-         + (S.settings.archive ? '. Crop and turn change only the finished picture. The RAW scan stays untouched.'
-                               : '. Crop and turn are kept with the picture. The saved file is not changed.') : '',
+         + (S.settings.archive ? '. Crop and turn are applied when you export the picture from Scanned pictures. Until then the finished file is unchanged, and the RAW scan always is.'
+                               : '. Crop and turn are applied when you export the picture from Scanned pictures. Until then the saved file is unchanged.') : '',
        t.crop ? (S.settings.archive ? 'Cropped: only the marked part is saved in ' + (S.finished_folder || 'Finished') + ' (Archive mode scans the whole frame, and its RAW file keeps it).'
                  : S.settings.crop_scan ? 'Cropped: only the marked part is scanned and saved, which is quicker.'
                  : 'Cropped: only the marked part is saved (the whole frame is scanned).')
